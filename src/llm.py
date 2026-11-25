@@ -6,7 +6,8 @@ model = None
 tokenizer = None
 
 
-def load_model(model_name=MODEL_NAME):
+def load_model(model_name=MODEL_NAME, adapter=None):
+    # adapter: folder saved by train/finetune_lora.py (our fine-tuned LoRA weights), or None
     global model, tokenizer
     # imported here, not at the top, so extract_sql can be tested on a laptop without torch
     import torch
@@ -14,6 +15,10 @@ def load_model(model_name=MODEL_NAME):
 
     tokenizer = AutoTokenizer.from_pretrained(model_name)
     model = AutoModelForCausalLM.from_pretrained(model_name, dtype=torch.float16, device_map="auto")
+    if adapter:
+        from peft import PeftModel
+        model = PeftModel.from_pretrained(model, adapter)
+        model = model.merge_and_unload()  # fold the LoRA weights in, so generation is as fast as before
 
 
 def generate(prompt):
