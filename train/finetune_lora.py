@@ -7,6 +7,7 @@ layers and only those are trained, so the GPU only has to keep gradients for abo
 
 Usage (on Colab):
   pip install -q peft trl datasets
+  pip uninstall -y torchao   # Colab ships torchao 0.10, which new peft refuses to load; peft works without it
   python train/finetune_lora.py --train /content/train.jsonl --out /content/adapter_msa \
          --model Qwen/Qwen2.5-Coder-1.5B-Instruct --epochs 1
 """
