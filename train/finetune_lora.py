@@ -11,8 +11,11 @@ Usage (on Colab):
          --model Qwen/Qwen2.5-Coder-1.5B-Instruct --epochs 1
 """
 import argparse
+import math
 
 import torch
+import transformers
+import trl
 from datasets import load_dataset
 from peft import LoraConfig
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -28,6 +31,7 @@ def main():
     parser.add_argument("--lr", type=float, default=2e-4)
     parser.add_argument("--rank", type=int, default=16)
     args = parser.parse_args()
+    print("transformers", transformers.__version__, "| trl", trl.__version__)
 
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.float16, device_map="auto")
@@ -40,6 +44,12 @@ def main():
         task_type="CAUSAL_LM",
     )
 
+    data = load_dataset("json", data_files=args.train, split="train")
+    # warm up the learning rate over the first ~3% of updates
+    # (computed by hand: newer transformers versions removed warmup_ratio)
+    updates = math.ceil(len(data) / 16 * args.epochs)
+    warmup = max(1, int(updates * 0.03))
+
     config = SFTConfig(
         output_dir=args.out,
         num_train_epochs=args.epochs,
@@ -47,7 +57,7 @@ def main():
         gradient_accumulation_steps=8,   # effective batch = 2 x 8 = 16 examples per update
         learning_rate=args.lr,
         lr_scheduler_type="cosine",
-        warmup_ratio=0.03,
+        warmup_steps=warmup,
         max_length=1536,                 # longer prompts get cut (big Spider schemas)
         fp16=True,                       # T4 has no bf16
         gradient_checkpointing=True,     # saves memory, costs some speed
@@ -58,7 +68,6 @@ def main():
         seed=2026,
     )
 
-    data = load_dataset("json", data_files=args.train, split="train")
     trainer = SFTTrainer(model=model, args=config, train_dataset=data,
                          processing_class=tokenizer, peft_config=lora)
     trainer.train()
