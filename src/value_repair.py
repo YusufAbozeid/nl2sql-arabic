@@ -63,7 +63,8 @@ def repair_values(sql):
 
     try:
         tree = sqlglot.parse_one(sql, read="sqlite")
-    except sqlglot.errors.ParseError:
+    except sqlglot.errors.SqlglotError:
+        # covers both parse errors and tokenizer errors (e.g. a quote that never closes)
         return sql
 
     changed = False

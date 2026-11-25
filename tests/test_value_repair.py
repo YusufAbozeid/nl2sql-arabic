@@ -43,3 +43,9 @@ def test_unknown_value_is_left_alone():
 
 def test_bad_sql_is_returned_as_is():
     assert repair_values("SELEC oops") == "SELEC oops"
+
+
+def test_unclosed_quote_does_not_crash():
+    # real model output on the dev set: a long OR list that got cut off mid-string
+    sql = "SELECT name FROM courses WHERE title_ar = 'الكيمياء الكلاس"
+    assert repair_values(sql) == sql
