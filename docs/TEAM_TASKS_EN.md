@@ -57,15 +57,13 @@ Mostafa also owns `executor.py` from now on, so he should review **PR #1** and u
 - `build_prompt(question)` returns the full prompt.
 
 **To do:**
-- [ ] Choose the model:
-  - a free API like Gemini, which runs on the laptop;
-  - or an open model like Qwen-Coder, which runs on Colab with a GPU.
-  - **Suggestion:** start with the API because it is faster to set up, and add the open model later for comparison.
-- [ ] Put the API key in `.env`. It must **never** be in the code or pushed to GitHub. Also add an empty `.env.example`.
-- [ ] Set `temperature = 0`, so the same question always gives the same answer.
+- [ ] **Open model, no API** (team decision): Qwen-Coder Instruct, running on **Colab (T4 GPU)** with `transformers`. Start with the **1.5B** size so you can iterate quickly.
+- [ ] Set up Colab: clone the repo with a GitHub token stored in Colab Secrets, then `pip install -r requirements.txt`.
+- [ ] Use `do_sample=False`, so the same question always gives the same answer.
 - [ ] First prompt (E0) is simple: the schema (from `data/schema.sql`) + the question + "return only SQL".
 - [ ] Write a small function that extracts the SQL from the model's reply. The model sometimes adds text before it or wraps it in ```` ```sql ````.
 - **Later:** few-shot examples (from dev only) and Arabic descriptions of the schema.
+- **Phase 2 (with Ahmed):** LoRA fine-tuning on Ar-Spider + 1,500 Egyptian-dialect questions. Details in `PLAN.md` section 11.
 
 ### 🅲 Arabic: Ahmed Yasser
 **Files:** `src/normalize.py` + `data/glossary.json` + `tests/test_normalize.py`
@@ -106,6 +104,16 @@ Mostafa also owns `executor.py` from now on, so he should review **PR #1** and u
 - [ ] Break down the score by difficulty (easy/medium/hard) and by dialect (msa/egyptian).
 - **⛔ Do not** run anything on the `test` questions until the final evaluation.
 - **Later:** the Streamlit UI.
+
+---
+
+## Phase 2 (after the pipeline works): our own model
+- Take an open model (Qwen-Coder) and **fine-tune it with LoRA on Colab**.
+- Training data: **Ar-Spider** (8,657 Arabic MSA questions, the Arabic version of the Spider paper from our brief) **+ 1,500 Egyptian-dialect questions that we create**.
+- Evaluation: Ar-Spider's 1,034 questions (to compare with the paper's best result, **66.63% exact match**) + **200 Egyptian questions written fully by hand** + our own test questions.
+- Goal: show with numbers that our Egyptian data makes the model understand the dialect without hurting MSA. No published paper covers Egyptian Arabic text-to-SQL.
+- Everyone reviews **375** training questions and writes **50** evaluation questions by hand.
+- Full details: `PLAN.md` section 11.
 
 ---
 
