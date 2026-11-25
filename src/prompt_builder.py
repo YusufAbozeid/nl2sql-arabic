@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 from pathlib import Path
 
@@ -42,6 +43,46 @@ def load_examples(n, exclude_group=None):
             examples.append((q["question"], q["gold_sql"]))
             if len(examples) == n:
                 break
+    return examples
+
+
+def word_set(text):
+    # normalized words (same normalize as value_repair, so "الطلاب" and "طلاب" match)
+    from value_repair import normalize
+    text = re.sub(r"[^\w\s]", " ", text)
+    return set(normalize(text).split())
+
+
+def similarity(a, b):
+    # Jaccard: shared words / all words. 1.0 = same words, 0.0 = nothing in common
+    wa, wb = word_set(a), word_set(b)
+    if not wa or not wb:
+        return 0.0
+    return len(wa & wb) / len(wa | wb)
+
+
+def load_similar_examples(question, n, exclude_group=None):
+    # the first-N examples hurt us on Colab (unrelated questions made the model drop "ال").
+    # so we pick the N dev questions that share the most words with this question.
+    candidates = []
+    with open(QUESTIONS_PATH, encoding="utf-8") as f:
+        for line in f:
+            q = json.loads(line)
+            if q["split"] != "dev" or q["category"] != "answerable":
+                continue
+            if q["group_id"] == exclude_group:
+                continue
+            candidates.append((similarity(question, q["question"]), q))
+
+    candidates.sort(key=lambda pair: pair[0], reverse=True)
+    examples, seen_groups = [], set()
+    for score, q in candidates:
+        if q["group_id"] in seen_groups:  # don't show the MSA and Egyptian twin of the same example
+            continue
+        seen_groups.add(q["group_id"])
+        examples.append((q["question"], q["gold_sql"]))
+        if len(examples) == n:
+            break
     return examples
 
 
