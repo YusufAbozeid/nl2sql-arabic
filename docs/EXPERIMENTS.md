@@ -52,6 +52,29 @@ Training data: 1,961 examples (39 skipped as too long), 15 minutes. Loss went fr
 
 **Matching the training format to inference recovered +13 points over v1, but v2 is still 11 points below the untrained model.**
 
+## Ar-Spider evaluation set (where Spider training *should* help)
+
+Setup (`train/eval_ar_spider.py`):
+- 300 random questions from `Ar_dev_spider.json`, seed 2026, the same questions for every model.
+- These 20 databases are not in the training data.
+- Prompt is schema + question only, with no hints and no examples, because at test time we can't look up English values from an Arabic question.
+- Metric is execution accuracy (EX). All 300 gold queries were checked to run.
+
+| Model | EX | SQL errors |
+|---|---|---|
+| Qwen2.5-Coder-1.5B base | 31.7% (95/300) | 96 |
+| + LoRA v1 | **40.7%** (122/300) | 71 |
+| + LoRA v2 | **40.7%** (122/300) | 69 |
+
+**On Spider-style databases, fine-tuning helps: +9 points and about 26 fewer broken queries.**
+
+So the same adapters that help on Ar-Spider (+9) hurt on our university database (−11 to −25). That is **domain shift**: the model learns the databases, value language (English) and SQL style it is trained on.
+
+Not comparable to the paper's 66.63%:
+- The paper uses **exact match**, not EX.
+- It evaluates on all 1,034 questions, not 300.
+- It uses graph-based parsers trained on all 8,657 training questions. Our pilot used 2,000 questions, 1 epoch, a 1.5B model.
+
 ## Conclusions so far
 
 1. **Training format matters.** The same 2,000 questions gave 20.6% (v1) or 34.0% (v2) depending only on how the prompt was built.
@@ -60,6 +83,7 @@ Training data: 1,961 examples (39 skipped as too long), 15 minutes. Loss went fr
 
 ## Next options
 
-- **Evaluate F0 vs F1 v2 on Ar-Spider's own evaluation set (1,034 questions).** That is the setting where Spider training *should* help, and the one that is comparable to the paper (66.63% EM).
+- ~~Evaluate on Ar-Spider~~ (done above: +9 points there).
+- Scale the Ar-Spider training: all 8,657 questions, 3B model. Then evaluate on all 1,034 with the official exact-match script, so the comparison with the paper is fair.
 - **In-domain training data:** several hundred extra questions on our university database with gold SQL checked by execution. These must be kept separate from the dev/test questions. Mix them with Ar-Spider so the model learns our database and our value style.
 - Add the reviewed Egyptian questions (F2) once the team review is done.
