@@ -8,6 +8,7 @@
 #
 # The repo must already be cloned to /tmp/nl2sql-arabic (see the notebook cell in docs/KAGGLE.md).
 set -e
+export CUDA_VISIBLE_DEVICES=0   # Kaggle gives 2 x T4; one is enough, and it avoids splitting the model across both
 REPO=/tmp/nl2sql-arabic
 OUT=/kaggle/working
 DATA=/tmp/data
