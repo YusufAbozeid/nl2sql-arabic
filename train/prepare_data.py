@@ -19,7 +19,11 @@ at inference. v2 fixes all three:
 
 Usage (on Colab):
   python train/prepare_data.py --ar-spider /content/Ar-Spider --out /content/train.jsonl --limit 2000
-  python train/prepare_data.py --ar-spider /content/Ar-Spider --out /content/train.jsonl --egyptian
+  python train/prepare_data.py --ar-spider /content/Ar-Spider --out /content/train.jsonl --egyptian --university
+
+--university adds data/train_university.jsonl (questions on OUR database, made by
+data/generation/make_train_university.py, kept apart from dev/test). Their prompt uses
+our schema + the same value hints as inference, and similar examples from that same file.
 """
 import argparse
 import json
@@ -37,7 +41,7 @@ from sqlglot import exp
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 from llm import SYSTEM_PROMPT  # noqa: E402  same system prompt as inference
-from prompt_builder import build_prompt, similarity  # noqa: E402  same prompt format as inference
+from prompt_builder import build_prompt, load_schema, load_value_hints, similarity  # noqa: E402  same prompt format as inference
 
 
 def schema_text(db):
@@ -124,6 +128,7 @@ def main():
     parser.add_argument("--limit", type=int, default=0, help="only use N MSA questions (0 = all)")
     parser.add_argument("--egyptian", action="store_true", help="add data/egyptian/sources.jsonl")
     parser.add_argument("--reviewed-only", action="store_true", help="only Egyptian rows with reviewed_by set")
+    parser.add_argument("--university", action="store_true", help="add data/train_university.jsonl (our database)")
     parser.add_argument("--max-chars", type=int, default=4500, help="skip prompts longer than this (they would be cut)")
     parser.add_argument("--seed", type=int, default=2026)
     args = parser.parse_args()
@@ -152,15 +157,29 @@ def main():
                 items.append((r["egyptian"], single_quotes(r["query"]), r["db_id"]))
     n_egy = len(items) - n_msa
 
+    # our database is not a Spider folder, so its schema and hints are set by hand
+    schemas["university"] = load_schema()
+    if args.university:
+        for line in open(ROOT / "data" / "train_university.jsonl", encoding="utf-8"):
+            r = json.loads(line)
+            items.append((r["question"], r["sql"], "university"))
+            pool_by_db["university"].append((r["question"], r["sql"]))
+    n_uni = len(items) - n_msa - n_egy
+    uni_hints = load_value_hints()
+
     rows, skipped = [], 0
     for question, sql, db in items:
         k = rng.choice([0, 1, 2, 3])  # sometimes no examples, so both cases are learned
         pool = [(q, s) for q, s in pool_by_db[db] if s != sql]
         pool.sort(key=lambda e: similarity(question, e[0]), reverse=True)
         examples = pool[:k]
-        hints = value_hints(sql, base / "database" / db / f"{db}.sqlite", rng)
+        if db == "university":
+            hints = uni_hints  # exactly what inference sends
+        else:
+            hints = value_hints(sql, base / "database" / db / f"{db}.sqlite", rng)
         user = build_prompt(question, examples=examples, schema=schemas[db], hints=hints)
-        if len(user) > args.max_chars:
+        # our schema has Arabic comments, so its prompt is ~4,800 chars; it always fits in --max-length 2048 tokens
+        if db != "university" and len(user) > args.max_chars:
             skipped += 1
             continue
         rows.append({
@@ -172,7 +191,7 @@ def main():
     with open(args.out, "w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    print(f"wrote {len(rows)} examples ({n_msa} MSA + {n_egy} Egyptian, {skipped} skipped as too long) -> {args.out}")
+    print(f"wrote {len(rows)} examples ({n_msa} MSA + {n_egy} Egyptian + {n_uni} university, {skipped} skipped as too long) -> {args.out}")
 
 
 if __name__ == "__main__":

@@ -31,6 +31,7 @@ def main():
     parser.add_argument("--epochs", type=float, default=1)
     parser.add_argument("--lr", type=float, default=2e-4)
     parser.add_argument("--rank", type=int, default=16)
+    parser.add_argument("--max-length", type=int, default=2048, help="tokens; longer examples get cut")
     args = parser.parse_args()
     print("transformers", transformers.__version__, "| trl", trl.__version__)
 
@@ -59,7 +60,7 @@ def main():
         learning_rate=args.lr,
         lr_scheduler_type="cosine",
         warmup_steps=warmup,
-        max_length=1536,                 # longer prompts get cut (big Spider schemas)
+        max_length=args.max_length,      # longer examples get cut (our schema prompt is ~1,700 tokens)
         fp16=True,                       # T4 has no bf16
         gradient_checkpointing=True,     # saves memory, costs some speed
         logging_steps=10,
