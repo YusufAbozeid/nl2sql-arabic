@@ -14,6 +14,7 @@ Fair setup for every model:
 Usage (on Colab):
   python train/eval_ar_spider.py --ar-spider /content/Ar-Spider --n 300
   python train/eval_ar_spider.py --ar-spider /content/Ar-Spider --n 300 --adapter /content/adapter_msa_2k_v2
+  python train/eval_ar_spider.py --ar-spider /content/Ar-Spider --n 0 ...   (all 1,034)
 """
 import argparse
 import json
@@ -47,7 +48,7 @@ def run_rows(db_file, sql, timeout=10):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ar-spider", required=True)
-    parser.add_argument("--n", type=int, default=300)
+    parser.add_argument("--n", type=int, default=300, help="0 = all 1,034 questions")
     parser.add_argument("--model", default="Qwen/Qwen2.5-Coder-1.5B-Instruct")
     parser.add_argument("--adapter", default=None)
     parser.add_argument("--seed", type=int, default=2026)
@@ -58,7 +59,8 @@ def main():
     schemas = {d["db_id"]: schema_text(d) for d in json.load(open(base / "tables.json", encoding="utf-8"))}
     dev = json.load(open(base / "Ar_dev_spider.json", encoding="utf-8"))
     random.Random(args.seed).shuffle(dev)
-    dev = dev[: args.n]
+    if args.n:
+        dev = dev[: args.n]
 
     llm.load_model(args.model, adapter=args.adapter)
     correct, errors, start, preds = 0, 0, time.time(), []
