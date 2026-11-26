@@ -19,14 +19,13 @@ import subprocess
 from kaggle_secrets import UserSecretsClient
 
 token = UserSecretsClient().get_secret("GH_TOKEN")
-repo = f"https://{token}@github.com/YusufAbozeid/nl2sql-arabic.git"
-run = lambda *cmd: subprocess.run(cmd, check=True, cwd="/tmp/nl2sql-arabic" if cmd[0] != "git" or cmd[1] != "clone" else "/tmp")
-
-run("git", "clone", "-q", "-b", "feature/finetune", repo, "/tmp/nl2sql-arabic")
-run("git", "fetch", "-q", "origin", "data/egyptian")
-run("git", "checkout", "origin/data/egyptian", "--", "data/egyptian/sources.jsonl")
-run("git", "remote", "set-url", "origin", "https://github.com/YusufAbozeid/nl2sql-arabic.git")  # drop the token from .git/config
-del token, repo
+url = "github.com/YusufAbozeid/nl2sql-arabic.git"
+subprocess.run(["git", "clone", "-q", "-b", "feature/finetune", f"https://{token}@{url}", "/tmp/nl2sql-arabic"], check=True)
+for cmd in (["git", "fetch", "-q", "origin", "data/egyptian"],
+            ["git", "checkout", "origin/data/egyptian", "--", "data/egyptian/sources.jsonl"],
+            ["git", "remote", "set-url", "origin", f"https://{url}"]):  # last one removes the token from .git/config
+    subprocess.run(cmd, check=True, cwd="/tmp/nl2sql-arabic")
+del token
 
 !bash /tmp/nl2sql-arabic/train/kaggle_run.sh
 ```
