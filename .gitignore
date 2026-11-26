@@ -5,3 +5,6 @@ __pycache__/
 .ipynb_checkpoints/
 .pytest_cache/
 .vscode/
+
+# trained adapters are too big for git (kept as a private Kaggle dataset)
+models/

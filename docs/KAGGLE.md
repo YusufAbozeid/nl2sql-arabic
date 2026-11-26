@@ -38,3 +38,29 @@ Open the notebook -> **Output** tab:
 - `results/summary.txt`: the RESULT lines (EX on our dev and on all 1,034 Ar-Spider questions, base vs adapter)
 - `results/*.jsonl`: every prediction, for error analysis
 - `adapter_full_3b/`: the trained LoRA adapter
+
+These outputs are saved as the private dataset `yusufabozeid/nl2sql-arabic-adapter-f3`.
+
+## Asking the trained model a question (no training needed)
+This is an interactive notebook, not Save & Run All. Use the same session options and secret as above, then:
+1. Right panel -> **Add Input** -> **Your Work** -> `nl2sql-arabic-adapter-f3`.
+   `src/pipeline.py` finds it by itself at `/kaggle/input/nl2sql-arabic-adapter-f3/adapter_full_3b`.
+2. Run:
+```python
+import subprocess
+from kaggle_secrets import UserSecretsClient
+
+token = UserSecretsClient().get_secret("GH_TOKEN")
+url = "github.com/YusufAbozeid/nl2sql-arabic.git"
+subprocess.run(["git", "clone", "-q", "-b", "feature/pipeline", f"https://{token}@{url}", "/tmp/nl2sql-arabic"], check=True)
+subprocess.run(["git", "remote", "set-url", "origin", f"https://{url}"], check=True, cwd="/tmp/nl2sql-arabic")
+del token
+!pip install -q "transformers==5.22.1" "peft==0.21.2" sqlglot && pip uninstall -y -q torchao
+```
+```python
+import sys
+sys.path.insert(0, "/tmp/nl2sql-arabic/src")
+import pipeline
+pipeline.load()        # about 1 minute, once
+pipeline.answer("كام طالب في قسم علوم الحاسب؟")
+```
