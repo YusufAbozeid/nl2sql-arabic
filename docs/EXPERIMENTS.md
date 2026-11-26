@@ -34,10 +34,32 @@ All rows use value repair.
 2. **It writes Spider's SQL style.** That means `"double quotes"` for strings (26 queries, base: 0) and T1/T2/T3 aliases with extra joins. This gives 25 SQL errors (base: 12), 9 of them `no such column: t3.full_name`.
 3. **Prompt format mismatch.** Training prompts had only the schema. At inference we also add real value names and 3 examples, which the model never saw during training.
 
-## Next: F1 v2 (planned)
+## F1 v2: same data, trained in the inference prompt format
 
-- Add **real value hints** to the training prompts, read from each Spider database. The model then learns to *copy* values from the hints instead of translating.
-- Convert gold SQL strings to single quotes.
-- Train with the **same prompt format as inference**: hints + similar examples from the same database.
-- Lower learning rate (1e-4) to reduce forgetting.
-- Then add the reviewed Egyptian questions (F2).
+Changes from v1, with the same 2,000 questions so that only the format changes:
+- **Value hints in every training prompt.** Real values of the filtered column are read from the Spider `.sqlite` files and shuffled with other values. When the question needs no value, a random unneeded value line is added, because inference always sends hints.
+- **0–3 similar examples** from the same database in the prompt, built with `prompt_builder.build_prompt`.
+- **Gold strings in single quotes.**
+- **lr 1e-4** (v1 used 2e-4).
+
+Training data: 1,961 examples (39 skipped as too long), 15 minutes. Loss went from 0.30 to 0.16.
+
+| Model | k=0 | k=3 |
+|---|---|---|
+| F0 base 1.5B | 23.7% | **45.4%** |
+| F1 v1 | 13.4% | 20.6% |
+| **F1 v2** | 19.6% (MSA 24%, Egy 15%) | 34.0% (MSA 45%, Egy 23%) |
+
+**Matching the training format to inference recovered +13 points over v1, but v2 is still 11 points below the untrained model.**
+
+## Conclusions so far
+
+1. **Training format matters.** The same 2,000 questions gave 20.6% (v1) or 34.0% (v2) depending only on how the prompt was built.
+2. **Spider-only training does not help on our database.** Spider/Ar-Spider has different databases, English values and its own SQL style. The base Instruct model, given good prompting (hints + similar examples + value repair), already does better on *our* domain.
+3. For our database, the best system today is **prompting, not training**: Qwen-Coder-3B + E2 k=3 + value repair = **64.9%**.
+
+## Next options
+
+- **Evaluate F0 vs F1 v2 on Ar-Spider's own evaluation set (1,034 questions).** That is the setting where Spider training *should* help, and the one that is comparable to the paper (66.63% EM).
+- **In-domain training data:** several hundred extra questions on our university database with gold SQL checked by execution. These must be kept separate from the dev/test questions. Mix them with Ar-Spider so the model learns our database and our value style.
+- Add the reviewed Egyptian questions (F2) once the team review is done.
