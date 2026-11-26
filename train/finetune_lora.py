@@ -10,9 +10,14 @@ Usage (on Colab):
   pip uninstall -y torchao   # Colab ships torchao 0.10, which new peft refuses to load; peft works without it
   python train/finetune_lora.py --train /content/train.jsonl --out /content/adapter_msa \
          --model Qwen/Qwen2.5-Coder-1.5B-Instruct --epochs 1
+
+Free Colab can disconnect at any time and /content is then wiped. So for long runs, put --out
+on Google Drive (/content/drive/MyDrive/...): a checkpoint is saved every --save-steps updates,
+and running the SAME command again continues from the last checkpoint instead of starting over.
 """
 import argparse
 import math
+from pathlib import Path
 
 import torch
 import transformers
@@ -31,6 +36,7 @@ def main():
     parser.add_argument("--epochs", type=float, default=1)
     parser.add_argument("--lr", type=float, default=2e-4)
     parser.add_argument("--rank", type=int, default=16)
+    parser.add_argument("--save-steps", type=int, default=50, help="checkpoint every N updates")
     parser.add_argument("--max-length", type=int, default=2048, help="tokens; longer examples get cut")
     args = parser.parse_args()
     print("transformers", transformers.__version__, "| trl", trl.__version__)
@@ -64,7 +70,7 @@ def main():
         fp16=True,                       # T4 has no bf16
         gradient_checkpointing=True,     # saves memory, costs some speed
         logging_steps=10,
-        save_steps=200,
+        save_steps=args.save_steps,
         save_total_limit=2,
         report_to="none",
         seed=2026,
@@ -72,7 +78,10 @@ def main():
 
     trainer = SFTTrainer(model=model, args=config, train_dataset=data,
                          processing_class=tokenizer, peft_config=lora)
-    trainer.train()
+    # resume if an earlier (disconnected) run left a checkpoint in --out
+    resume = any(Path(args.out).glob("checkpoint-*"))
+    print("resuming from last checkpoint" if resume else "starting from scratch")
+    trainer.train(resume_from_checkpoint=resume or None)
     trainer.save_model(args.out)
     print("saved adapter to", args.out)
 
