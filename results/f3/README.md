@@ -14,4 +14,4 @@ To recompute exact match (no GPU needed):
 
     python train/eval_em.py --preds results/f3/ars_full_3b.jsonl --ar-spider <Ar-Spider folder> --evaluator <test-suite-sql-eval folder>
 
-The trained adapter itself (120 MB) is too big for git. It is kept as a private Kaggle dataset.
+The trained adapter itself (120 MB) is too big for git. It is kept as a private Kaggle dataset, `yusufabozeid/nl2sql-arabic-adapter-f3`, with the folders `adapter_full_3b/` and `results/`. In a Kaggle notebook: Add Input → Your Work → this dataset. It is then readable under `/kaggle/input/nl2sql-arabic-adapter-f3/`.
