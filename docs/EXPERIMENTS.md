@@ -107,14 +107,25 @@ What changed compared with F1:
 - The base model scored 66.0% here and 64.9% in the Colab run. That is a one-question difference, probably from different library versions and GPU. For that reason both rows of the table come from the same Kaggle run.
 - With only 97 questions, ±2 questions is within noise. The Egyptian gain is the clearer signal.
 
-Comparison with the paper (66.63%): our 61.2% is **execution accuracy**, and the paper reports **exact match**. They are different metrics, so the numbers cannot be compared directly. To compare fairly, run the official Spider EM script on `ars_full_3b.jsonl`.
+### Exact match (EM), the paper's metric
+
+We scored the same prediction files with the **official Spider evaluator** (`evaluation.py --etype match` from github.com/taoyds/test-suite-sql-eval), using `train/eval_em.py`. As a check, gold used as the prediction scores 100%.
+
+| Model | EM | easy (248) | medium (446) | hard (174) | extra (166) |
+|---|---|---|---|---|---|
+| 3B base | 28.5% | 65% | 21% | 20% | 2% |
+| **3B + LoRA F3** | **59.0%** | 77% | 60% | 50% | 39% |
+| Ar-Spider paper, best (graph parser) | 66.63% | | | | |
+
+- Training doubles EM (+30.5). EX only rose by 9.7, because the base model often writes *correct but differently structured* SQL. EX counts that, but EM does not. Training taught it Spider's SQL style.
+- **We are 7.6 points below the paper's best**, with a general 3B model, 1 epoch of LoRA, a schema-only prompt and no schema linking.
 
 ## Conclusions so far
 
 1. **Training format matters.** The same 2,000 questions gave 20.6% (v1) or 34.0% (v2) depending only on how the prompt was built.
 2. **Spider-only training does not help on our database.** Spider/Ar-Spider has different databases, English values and its own SQL style. The base Instruct model, given good prompting (hints + similar examples + value repair), already does better on *our* domain.
 3. Before F3, the best system for our database was prompting, not training (3B + E2 k=3 + value repair = 64.9%).
-4. **In-domain data changes this.** With F3 (Ar-Spider + Egyptian + 492 university questions), the best system is **3B + LoRA F3 + E2 k=3 + value repair = 68.0%** (Egyptian 60%). It reaches 61.2% EX on all of Ar-Spider.
+4. **In-domain data changes this.** With F3 (Ar-Spider + Egyptian + 492 university questions), the best system is **3B + LoRA F3 + E2 k=3 + value repair = 68.0%** (Egyptian 60%). It reaches 61.2% EX and **59.0% EM** on all of Ar-Spider. The paper's best is 66.63% EM.
 
 ## Next options
 
