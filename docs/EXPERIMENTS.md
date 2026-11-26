@@ -75,11 +75,46 @@ Not comparable to the paper's 66.63%:
 - It evaluates on all 1,034 questions, not 300.
 - It uses graph-based parsers trained on all 8,657 training questions. Our pilot used 2,000 questions, 1 epoch, a 1.5B model.
 
+## F3: 3B + LoRA on all data (Ar-Spider + Egyptian + in-domain university)
+
+Run on Kaggle (T4, "Save & Run All" background run, `train/kaggle_run.sh`, 3.8 h in total).
+
+Training data (`prepare_data.py --egyptian --university`): **10,463 examples**.
+- 8,659 Ar-Spider MSA questions
+- 1,500 Egyptian rewrites
+- 492 in-domain university questions from `make_train_university.py`. Gold SQL is checked by execution, and questions that leak dev/test are dropped.
+- 188 were skipped as too long.
+
+Settings: Qwen2.5-Coder-3B-Instruct, LoRA r=16, alpha=32, lr 1e-4, 1 epoch, max length 1600. That is 654 updates in 2.6 h. Loss went from 0.26 to about 0.09.
+
+**Our dev (97 answerable questions, E2 k=3 + value repair):**
+
+| Model | Total | MSA | Egyptian | SQL errors |
+|---|---|---|---|---|
+| 3B base (same run, same machine) | 66.0% (64/97) | 78% | 54% | 3 |
+| **3B + LoRA F3** | **68.0%** (66/97) | 76% | **60%** | 4 |
+
+**Ar-Spider evaluation set, all 1,034 questions (schema + question only, EX):**
+
+| Model | EX | SQL errors |
+|---|---|---|
+| 3B base | 51.5% (532/1034) | 157 |
+| **3B + LoRA F3** | **61.2%** (633/1034) | 97 |
+
+What changed compared with F1:
+- **For the first time, training helps on our database instead of hurting it** (+2 overall). The gain is in Egyptian (+6 points), and MSA lost one question. The in-domain questions taught the model our Arabic values and SQL style, so the domain-shift damage from F1 (−11 to −25) is gone.
+- On Ar-Spider, training gives **+9.7 points** and 60 fewer broken queries.
+- The base model scored 66.0% here and 64.9% in the Colab run. That is a one-question difference, probably from different library versions and GPU. For that reason both rows of the table come from the same Kaggle run.
+- With only 97 questions, ±2 questions is within noise. The Egyptian gain is the clearer signal.
+
+Comparison with the paper (66.63%): our 61.2% is **execution accuracy**, and the paper reports **exact match**. They are different metrics, so the numbers cannot be compared directly. To compare fairly, run the official Spider EM script on `ars_full_3b.jsonl`.
+
 ## Conclusions so far
 
 1. **Training format matters.** The same 2,000 questions gave 20.6% (v1) or 34.0% (v2) depending only on how the prompt was built.
 2. **Spider-only training does not help on our database.** Spider/Ar-Spider has different databases, English values and its own SQL style. The base Instruct model, given good prompting (hints + similar examples + value repair), already does better on *our* domain.
-3. For our database, the best system today is **prompting, not training**: Qwen-Coder-3B + E2 k=3 + value repair = **64.9%**.
+3. Before F3, the best system for our database was prompting, not training (3B + E2 k=3 + value repair = 64.9%).
+4. **In-domain data changes this.** With F3 (Ar-Spider + Egyptian + 492 university questions), the best system is **3B + LoRA F3 + E2 k=3 + value repair = 68.0%** (Egyptian 60%). It reaches 61.2% EX on all of Ar-Spider.
 
 ## Next options
 
