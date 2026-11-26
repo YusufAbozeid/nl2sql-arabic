@@ -106,6 +106,11 @@ What changed compared with F1:
 - On Ar-Spider, training gives **+9.7 points** and 60 fewer broken queries.
 - The base model scored 66.0% here and 64.9% in the Colab run. That is a one-question difference, probably from different library versions and GPU. For that reason both rows of the table come from the same Kaggle run.
 - With only 97 questions, ±2 questions is within noise. The Egyptian gain is the clearer signal.
+- **A leak found after F3:**
+  - What leaked: 2 of the 492 university training questions (tu0344, tu0371) had exactly the same SQL as dev q019/q020 (`enrollment_year = 2025`). The guard only compared string values, and this template uses a number.
+  - Effect on the result: none. The base model already answered q019/q020 correctly, so without them the result is still 60 → 62 out of 95.
+  - The test split was not affected.
+  - The generator now also drops any query identical to a dev/test gold query. The data is now 490 questions, and the next training run will use them.
 
 ### Exact match (EM), the paper's metric
 

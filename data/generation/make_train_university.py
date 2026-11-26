@@ -192,6 +192,13 @@ def literals(sql):
     return set(re.findall(r"'([^']*)'", sql))
 
 
+def same_sql(a, b):
+    # compare two queries ignoring case, spaces, quote style and a final ";"
+    def norm(s):
+        return " ".join(s.lower().replace('"', "'").split()).rstrip(";").strip()
+    return norm(a) == norm(b)
+
+
 def main():
     rng = random.Random(SEED)
     conn = sqlite3.connect(DB, uri=True)
@@ -204,7 +211,7 @@ def main():
     for line in open(ROOT / "questions.jsonl", encoding="utf-8"):
         q = json.loads(line)
         if q["gold_sql"]:
-            protected.append((literals(q["gold_sql"]), rows(q["gold_sql"])))
+            protected.append((q["gold_sql"], literals(q["gold_sql"]), rows(q["gold_sql"])))
 
     out, dropped_empty, dropped_leak = [], 0, 0
     for name, value_sql, sql_t, msa, egy in TEMPLATES:
@@ -217,7 +224,11 @@ def main():
                 dropped_empty += 1
                 continue
             lits = literals(sql)
-            if any(lits and lits & p_lits and res == p_rows for p_lits, p_rows in protected):
+            # leak = the exact same query, OR the same string value with the same result.
+            # (the first check was added after F3: templates with numbers, e.g. a year, have no
+            # string value, so the second check alone let 2 copies of dev q019/q020 through)
+            if any(same_sql(sql, p_sql) or (lits and lits & p_lits and res == p_rows)
+                   for p_sql, p_lits, p_rows in protected):
                 dropped_leak += 1
                 continue
             for dialect, phrasings in (("msa", msa), ("egyptian", egy)):
