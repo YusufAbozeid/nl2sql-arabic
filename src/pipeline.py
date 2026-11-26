@@ -28,6 +28,8 @@ from value_repair import repair_values
 ROOT = Path(__file__).resolve().parent.parent
 ADAPTER_PLACES = [
     os.environ.get("NL2SQL_ADAPTER"),
+    # Kaggle mounts your own datasets under datasets/<user>/ (older notebooks: directly under input/)
+    "/kaggle/input/datasets/yusufabozeid/nl2sql-arabic-adapter-f3/adapter_full_3b",
     "/kaggle/input/nl2sql-arabic-adapter-f3/adapter_full_3b",
     str(ROOT / "models" / "adapter_full_3b"),
 ]

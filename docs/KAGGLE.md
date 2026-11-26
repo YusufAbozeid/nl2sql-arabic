@@ -1,4 +1,4 @@
-# Running the full experiment on Kaggle
+﻿# Running the full experiment on Kaggle
 
 Why Kaggle: free Colab disconnected our 2.5 h training run overnight, and then refused a GPU
 (usage limit). Kaggle gives about 30 free GPU hours a week, and **Save Version -> Save & Run All**
@@ -44,7 +44,7 @@ These outputs are saved as the private dataset `yusufabozeid/nl2sql-arabic-adapt
 ## Asking the trained model a question (no training needed)
 This is an interactive notebook, not Save & Run All. Use the same session options and secret as above, then:
 1. Right panel -> **Add Input** -> **Your Work** -> `nl2sql-arabic-adapter-f3`.
-   `src/pipeline.py` finds it by itself at `/kaggle/input/nl2sql-arabic-adapter-f3/adapter_full_3b`.
+   `src/pipeline.py` finds it by itself at `/kaggle/input/datasets/yusufabozeid/nl2sql-arabic-adapter-f3/adapter_full_3b`.
 2. Run:
 ```python
 import subprocess
