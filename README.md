@@ -21,8 +21,16 @@ Its best result is **66.63% exact match** with large models.
 3. **A full system, not only a model:** our own university database, schema linking for English/Egyptian course names,
    a validator and two more safety layers, an evaluation harness and a UI.
 
-Whether the Egyptian data itself helps is measured by an ablation: the same training **without** the Egyptian questions,
-compared on the same questions asked in Egyptian and in MSA. See [Results](#results).
+**Does the Egyptian data itself help?** We trained the same model again **without** it and asked both models the same
+50 questions, once in Egyptian and once in MSA:
+
+| Same 50 questions | Base 3B | Trained without Egyptian | **Trained with Egyptian (ours)** |
+|---|---|---|---|
+| asked in Egyptian | 40% | 58% | **68%** |
+| asked in MSA | 42% | 54% | **54%** |
+
++10 points in Egyptian, nothing lost in MSA. The price: 1.6 points less on Ar-Spider (62.8% → 61.2% EX), which is MSA only.
+Details: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md#ablation-does-the-egyptian-data-help-notebooksablation_kaggleipynb).
 
 ## Architecture
 ```

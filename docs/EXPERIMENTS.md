@@ -147,12 +147,31 @@ The linker was chosen on dev. Then the **test split was run once**:
 - Safety: requests to change data refused 5/5 (dev) and 3/3 (test). Ambiguous and unanswerable questions: not detected.
 - Test is small (66 questions: one question = 1.5 points), so Egyptian 72.7% vs MSA 66.7% on test is within noise.
 
+## Ablation: does the Egyptian data help? (notebooks/ablation_kaggle.ipynb)
+Same training as F3 (same seed, settings, Ar-Spider and university data), **without** the 1,500 Egyptian questions
+("MSA-only"). Evaluated on the same 50 questions written twice, in Egyptian and in MSA (`data/eval/egyptian_eval_50.jsonl`,
+same gold SQL), on our dev set, and on all 1,034 Ar-Spider questions. Greedy decoding, so each number is one deterministic run.
+
+| | Base 3B | MSA-only LoRA | **F3 (with Egyptian)** |
+|---|---|---|---|
+| 50 questions in **Egyptian** (EX) | 40.0% | 58.0% | **68.0%** |
+| The same 50 in **MSA** (EX) | 42.0% | 54.0% | **54.0%** |
+| Our dev, 97 (EX) | 66.0% (Egyptian 54%) | 62.9% (Egyptian 54%, MSA 71%) | **68.0%** (Egyptian 60%, MSA 76%) |
+| Ar-Spider 1,034 (EX) | 51.5% | **62.8%** | 61.2% |
+
+- **The Egyptian data adds 10 points on Egyptian questions** (58 → 68%) and changes nothing on the same questions in MSA (54 = 54%).
+  On our dev set it adds 6 points on Egyptian and 5 points on MSA.
+- **Cost:** 1.6 points on Ar-Spider (62.8 → 61.2%), whose questions are all MSA on other databases. We think part of the
+  training budget went to Egyptian questions instead of Ar-Spider style; we did not test this further.
+- 50 questions are few (one question = 2 points), so 68 vs 58% is a clear signal, not a precise size.
+
 ## Conclusions so far
 
 1. **Training format matters.** The same 2,000 questions gave 20.6% (v1) or 34.0% (v2) depending only on how the prompt was built.
 2. **Spider-only training does not help on our database.** Spider/Ar-Spider has different databases, English values and its own SQL style. The base Instruct model, given good prompting (hints + similar examples + value repair), already does better on *our* domain.
 3. Before F3, the best system for our database was prompting, not training (3B + E2 k=3 + value repair = 64.9%).
 4. **In-domain data changes this.** With F3 (Ar-Spider + Egyptian + 492 university questions), the best system is **3B + LoRA F3 + E2 k=3 + value repair = 68.0%** (Egyptian 60%). It reaches 61.2% EX and **59.0% EM** on all of Ar-Spider. The paper's best is 66.63% EM.
+5. **The Egyptian data is what makes Egyptian work:** +10 points on the same 50 questions in Egyptian, no loss on them in MSA, 1.6 points less on Ar-Spider (ablation above).
 
 ## Next options
 
