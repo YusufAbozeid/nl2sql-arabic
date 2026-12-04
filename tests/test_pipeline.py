@@ -95,3 +95,9 @@ def test_messages_for_every_case(monkeypatch):
     assert "نتيجة واحدة" in pipeline.message(pipeline.answer("كام طالب؟"))
     monkeypatch.setattr(llm, "generate", lambda prompt: "SELECT full_name FROM students LIMIT 5")
     assert pipeline.message(pipeline.answer("أي 5 طلبة")) == "لقيت 5 نتايج."
+
+
+def test_model_is_not_loaded_twice(monkeypatch):
+    # if the same model is already in memory, load_model returns before importing torch
+    monkeypatch.setattr(llm, "loaded", (llm.MODEL_NAME, "some/adapter"))
+    llm.load_model(adapter="some/adapter")  # would take a minute (or fail without a GPU) if it loaded

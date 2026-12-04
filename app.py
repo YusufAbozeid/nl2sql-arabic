@@ -29,7 +29,7 @@ code, pre, [data-testid="stCode"], [data-testid="stDataFrame"] { direction: ltr;
 .hero p { margin: 0; opacity: .9; font-size: 16px; }
 .step { display: inline-block; background: #eef4f8; color: #14365c; border-radius: 20px;
         padding: 3px 12px; margin: 3px; font-size: 13px; }
-.understood { background: #fff7d6; border-right: 4px solid #e0b100; padding: 10px 14px;
+.understood { background: #fff7d6; color: #3d2e00; border-right: 4px solid #e0b100; padding: 10px 14px;
               border-radius: 8px; margin: 8px 0; font-size: 17px; }
 </style>
 """, unsafe_allow_html=True)
@@ -96,24 +96,23 @@ if sent:
             st.markdown(f'<div class="understood">💡 فهمت السؤال كده: <b>{out["model_question"]}</b></div>',
                         unsafe_allow_html=True)
 
-        left, right = st.columns([3, 2])
-        with right:
-            st.markdown("**الـ SQL اللي اتكتب**")
-            st.code(out["sql"] or "", language="sql")
-            steps = "".join(f'<span class="step">{k}: {v:.2f}s</span>' for k, v in out["seconds"].items())
-            st.markdown(steps, unsafe_allow_html=True)
-        with left:
-            if out["ok"] and out["rows"]:
-                st.success(pipeline.message(out))
-                st.dataframe(pd.DataFrame(out["rows"], columns=out["columns"]),
-                             use_container_width=True, hide_index=True)
-                if len(out["rows"]) == pipeline.MAX_ROWS:
-                    st.caption(f"بنعرض أول {pipeline.MAX_ROWS} صف بس.")
-            elif out["ok"]:
-                st.warning(pipeline.message(out))
-            else:
-                st.error(pipeline.message(out))
-                st.caption("التفاصيل: " + out["error"])
+        # the answer first, then the SQL in full width so long queries are not cut
+        if out["ok"] and out["rows"]:
+            st.success(pipeline.message(out))
+            table = pd.DataFrame(out["rows"], columns=out["columns"])
+            st.dataframe(table.round(2), use_container_width=True, hide_index=True)  # 2.6912... -> 2.69
+            if len(out["rows"]) == pipeline.MAX_ROWS:
+                st.caption(f"بنعرض أول {pipeline.MAX_ROWS} صف بس.")
+        elif out["ok"]:
+            st.warning(pipeline.message(out))
+        else:
+            st.error(pipeline.message(out))
+            st.caption("التفاصيل: " + out["error"])
+
+        st.markdown("**الـ SQL اللي اتكتب**")
+        st.code(out["sql"] or "", language="sql", wrap_lines=True)
+        steps = "".join(f'<span class="step">{k}: {v:.2f}s</span>' for k, v in out["seconds"].items())
+        st.markdown(steps, unsafe_allow_html=True)
 
 # the questions asked in this session, newest first
 if len(st.session_state.get("history", [])) > 1:

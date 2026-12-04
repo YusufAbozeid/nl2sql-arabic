@@ -78,6 +78,9 @@ python eval/evaluate.py --cheat          # checks the evaluation itself: must pr
    `models/` is not in git because the weights are 120 MB).
 3. `streamlit run app.py`. The first start downloads the base model Qwen2.5-Coder-3B-Instruct (~6 GB) once.
 
+Measured on an RTX 3070 Laptop (8 GB): the model loads in about 75 s, uses 6.8 GB of GPU memory at most,
+and answers in 3–7 s per question.
+
 On Kaggle (no laptop GPU): see [docs/KAGGLE.md](docs/KAGGLE.md).
 
 **CI:** GitHub Actions runs `pytest` and the evaluation sanity check on every push (`.github/workflows/tests.yml`).
