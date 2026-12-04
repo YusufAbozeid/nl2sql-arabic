@@ -4,11 +4,16 @@ SYSTEM_PROMPT = "You are an expert SQLite assistant. Return only one SQL query, 
 # loaded once, then reused (loading takes ~1 minute)
 model = None
 tokenizer = None
+loaded = None  # (model_name, adapter) of the model in memory
 
 
 def load_model(model_name=MODEL_NAME, adapter=None):
     # adapter: folder saved by train/finetune_lora.py (our fine-tuned LoRA weights), or None
-    global model, tokenizer
+    global model, tokenizer, loaded
+    if loaded == (model_name, adapter):
+        # already in memory. Streamlit can call this again (e.g. after app.py changes);
+        # a second copy would not fit in an 8 GB GPU
+        return
     # imported here, not at the top, so extract_sql can be tested on a laptop without torch
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -19,6 +24,7 @@ def load_model(model_name=MODEL_NAME, adapter=None):
         from peft import PeftModel
         model = PeftModel.from_pretrained(model, adapter)
         model = model.merge_and_unload()  # fold the LoRA weights in, so generation is as fast as before
+    loaded = (model_name, adapter)
 
 
 def generate(prompt):

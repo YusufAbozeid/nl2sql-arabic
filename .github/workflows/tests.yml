@@ -1,0 +1,26 @@
+# CI: on every push and pull request, GitHub runs our tests on a clean machine.
+# No GPU is needed: the tests replace the model with a fake one, and the "cheat" evaluation
+# feeds the gold SQL through the whole pipeline (it must give 100%, or the evaluation has a bug).
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Unit tests
+        run: pytest -q
+      - name: Evaluation sanity check (gold SQL must give 100%)
+        run: |
+          python eval/evaluate.py --cheat --out /tmp/cheat.csv | tee /tmp/cheat.txt
+          grep -q "EX = 97/97 = 100.0%" /tmp/cheat.txt

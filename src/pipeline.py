@@ -119,7 +119,15 @@ def message(out):
         return "مش قادر أجاوب السؤال ده من الداتا المتاحة. ممكن المعلومة دي مش متسجلة عندنا؟"
     if not out["rows"]:
         return "الاستعلام اشتغل، بس مفيش ولا نتيجة بتطابق السؤال."
-    return f"لقيت {len(out['rows'])} نتيجة."
+    n = len(out["rows"])
+    # Arabic counting: 1 and 2 have their own words, 3-10 take the plural, 11+ the singular
+    if n == 1:
+        return "لقيت نتيجة واحدة."
+    if n == 2:
+        return "لقيت نتيجتين."
+    if n <= 10:
+        return f"لقيت {n} نتايج."
+    return f"لقيت {n} نتيجة."
 
 
 def main():

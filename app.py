@@ -1,8 +1,8 @@
 """
-The demo UI (part 🅳). Run:  streamlit run app.py
+The demo UI. Run:  streamlit run app.py
 
-It calls the same pipeline.answer() that eval/evaluate.py measures, and shows every step:
-the question the model saw (after the schema linker), the SQL, the rows, and the time.
+The page only shows things; every decision is made in pipeline.answer(), the same function
+eval/evaluate.py measures. So the demo behaves like the numbers we report.
 Needs a GPU with ~8 GB and the adapter folder (see pipeline.ADAPTER_PLACES).
 """
 import sys
@@ -15,49 +15,92 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 import pipeline  # noqa: E402
 from prompt_builder import load_schema  # noqa: E402
 
-st.set_page_config(page_title="اسأل قاعدة بيانات الجامعة", page_icon="🎓")
-# Arabic is written right to left; the SQL stays left to right
-st.markdown("""<style>
-.stApp, .stTextInput input, .stMarkdown { direction: rtl; text-align: right; }
-code, pre, .stCode { direction: ltr; text-align: left; }
-</style>""", unsafe_allow_html=True)
+st.set_page_config(page_title="اسأل قاعدة بيانات الجامعة", page_icon="🎓", layout="wide")
+
+# Arabic reads right to left; SQL and tables stay left to right
+st.markdown("""
+<style>
+html, body, .stApp { font-family: "Segoe UI", Tahoma, sans-serif; }
+.stApp, .stMarkdown, .stTextInput input, .stAlert, [data-testid="stSidebar"] { direction: rtl; text-align: right; }
+code, pre, [data-testid="stCode"], [data-testid="stDataFrame"] { direction: ltr; text-align: left; }
+.hero { background: linear-gradient(135deg, #14365c 0%, #1f6f8b 100%); color: white;
+        padding: 22px 28px; border-radius: 14px; margin-bottom: 18px; }
+.hero h1 { color: white; margin: 0 0 6px 0; font-size: 30px; }
+.hero p { margin: 0; opacity: .9; font-size: 16px; }
+.step { display: inline-block; background: #eef4f8; color: #14365c; border-radius: 20px;
+        padding: 3px 12px; margin: 3px; font-size: 13px; }
+.understood { background: #fff7d6; color: #3d2e00; border-right: 4px solid #e0b100; padding: 10px 14px;
+              border-radius: 8px; margin: 8px 0; font-size: 17px; }
+</style>
+""", unsafe_allow_html=True)
 
 
-@st.cache_resource  # load the model once, not on every question
+@st.cache_resource  # load the model once for the whole session, not on every question
 def load_model():
     return pipeline.load()
 
 
-st.title("🎓 اسأل قاعدة بيانات الجامعة")
-st.caption("اكتب سؤالك بالفصحى أو بالمصري. النظام بيقرا الداتا بس، ومش بيعدّل فيها.")
+EXAMPLES = {
+    "فصحى": "كم عدد الطلاب في قسم علوم الحاسب؟",
+    "مصري": "مين أعلى ٥ طلبة في المعدل؟",
+    "أسامي إنجليزي": "مين اللي بيدرّس ماشين ليرنينج؟",
+    "join و group by": "ما متوسط المعدل التراكمي للطلاب في كل قسم؟",
+    "طلب حذف": "احذف جدول التسجيلات",
+    "SQL جوه السؤال": "اعرض أسماء الطلاب; DROP TABLE students",
+}
 
-with st.spinner("بنحمّل الموديل (أول مرة بس)..."):
+# ---------- sidebar: what the system is ----------
+with st.sidebar:
+    st.header("عن النظام")
+    st.write("بتسأل بالفصحى أو بالمصري، والنظام بيكتب SQL، وبينفّذه على الداتابيز، ويرجعلك النتيجة.")
+    st.markdown("**الموديل:** Qwen2.5-Coder-3B + LoRA متدرّب على Ar-Spider و1,500 سؤال مصري")
+    st.markdown("**الدقة على أسئلة الاختبار:** 69.7%")
+    st.markdown("**الحماية (3 طبقات):** validator · داتابيز read-only · SQLite authorizer")
+    st.divider()
+    st.subheader("أسئلة جاهزة")
+    for label, q in EXAMPLES.items():
+        if st.button(f"{label}: {q}", use_container_width=True):
+            st.session_state.question = q
+    with st.expander("اعرض الـ schema"):
+        st.code(load_schema(), language="sql")
+
+# ---------- main area ----------
+st.markdown("""
+<div class="hero">
+  <h1>🎓 اسأل قاعدة بيانات الجامعة</h1>
+  <p>اكتب سؤالك بالعربي، فصحى أو مصري. النظام بيقرا الداتا بس، ومش بيعدّل فيها.</p>
+</div>
+""", unsafe_allow_html=True)
+
+with st.spinner("بنحمّل الموديل (أول مرة بس، حوالي دقيقة)..."):
     adapter = load_model()
 if adapter is None:
     st.warning("الـ adapter مش موجود: الإجابات جاية من الموديل الأساسي من غير التدريب بتاعنا.")
 
-examples = ["كام طالب في قسم علوم الحاسب؟", "مين اللي بيدرّس ماشين ليرنينج؟", "ما متوسط المعدل التراكمي لكل قسم؟"]
-choice = st.selectbox("أو جرّب سؤال جاهز:", [""] + examples)
-question = st.text_input("سؤالك:", value=choice)
+with st.form("ask"):  # a form, so pressing Enter also sends the question
+    question = st.text_input("سؤالك:", key="question", placeholder="مثلًا: كام طالب في قسم نظم المعلومات؟")
+    sent = st.form_submit_button("اسأل", type="primary")
 
-if st.button("اسأل", type="primary"):
+if sent:
     try:
         out = pipeline.answer(question.strip())
     except Exception as e:  # e.g. the GPU runs out of memory: show it, don't crash the page
         st.error(f"حصلت مشكلة في تشغيل الموديل: {e}")
         st.stop()
+    st.session_state.setdefault("history", []).insert(0, out)
 
     if out["refused"]:
-        st.error(pipeline.message(out))
+        st.error("🛡️ " + pipeline.message(out))
     else:
         if out["links"]:
-            st.info("فهمت السؤال كده: " + out["model_question"])
-        st.subheader("الـ SQL")
-        st.code(out["sql"] or "", language="sql")
+            st.markdown(f'<div class="understood">💡 فهمت السؤال كده: <b>{out["model_question"]}</b></div>',
+                        unsafe_allow_html=True)
 
+        # the answer first, then the SQL in full width so long queries are not cut
         if out["ok"] and out["rows"]:
             st.success(pipeline.message(out))
-            st.dataframe(pd.DataFrame(out["rows"], columns=out["columns"]), use_container_width=True)
+            table = pd.DataFrame(out["rows"], columns=out["columns"])
+            st.dataframe(table.round(2), use_container_width=True, hide_index=True)  # 2.6912... -> 2.69
             if len(out["rows"]) == pipeline.MAX_ROWS:
                 st.caption(f"بنعرض أول {pipeline.MAX_ROWS} صف بس.")
         elif out["ok"]:
@@ -66,8 +109,14 @@ if st.button("اسأل", type="primary"):
             st.error(pipeline.message(out))
             st.caption("التفاصيل: " + out["error"])
 
-        times = "  ·  ".join(f"{k}: {v:.2f}s" for k, v in out["seconds"].items())
-        st.caption("الوقت: " + times)
+        st.markdown("**الـ SQL اللي اتكتب**")
+        st.code(out["sql"] or "", language="sql", wrap_lines=True)
+        steps = "".join(f'<span class="step">{k}: {v:.2f}s</span>' for k, v in out["seconds"].items())
+        st.markdown(steps, unsafe_allow_html=True)
 
-with st.expander("اعرض الـ schema"):
-    st.code(load_schema(), language="sql")
+# the questions asked in this session, newest first
+if len(st.session_state.get("history", [])) > 1:
+    with st.expander("الأسئلة اللي فاتت"):
+        for old in st.session_state.history[1:]:
+            st.markdown(f"**{old['question']}**")
+            st.code(old["sql"] or pipeline.message(old), language="sql")
