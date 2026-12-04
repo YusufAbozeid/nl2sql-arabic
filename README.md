@@ -72,7 +72,15 @@ pip install -r requirements.txt
 pytest                                   # 81 tests, no GPU needed
 python eval/evaluate.py --cheat          # checks the evaluation itself: must print 100%
 ```
-The model needs a GPU: see [docs/KAGGLE.md](docs/KAGGLE.md).
+**The demo UI on a laptop** (NVIDIA GPU with 8 GB, e.g. RTX 3070):
+1. `pip install "peft==0.21.2"` and a CUDA build of PyTorch.
+2. Put the adapter in `models/adapter_full_3b/` (download the private Kaggle dataset `nl2sql-arabic-adapter-f3`;
+   `models/` is not in git because the weights are 120 MB).
+3. `streamlit run app.py`. The first start downloads the base model Qwen2.5-Coder-3B-Instruct (~6 GB) once.
+
+On Kaggle (no laptop GPU): see [docs/KAGGLE.md](docs/KAGGLE.md).
+
+**CI:** GitHub Actions runs `pytest` and the evaluation sanity check on every push (`.github/workflows/tests.yml`).
 - Live demo: `notebooks/demo_kaggle.ipynb` · UI: `streamlit run app.py`
 - Final evaluation: `notebooks/eval_kaggle.ipynb` · Egyptian ablation: `notebooks/ablation_kaggle.ipynb`
 
