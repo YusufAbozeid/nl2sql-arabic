@@ -125,6 +125,28 @@ We scored the same prediction files with the **official Spider evaluator** (`eva
 - Training doubles EM (+30.5). EX only rose by 9.7, because the base model often writes *correct but differently structured* SQL. EX counts that, but EM does not. Training taught it Spider's SQL style.
 - **We are 7.6 points below the paper's best**, with a general 3B model, 1 epoch of LoRA, a schema-only prompt and no schema linking.
 
+## Full system: schema linker, validator, final test (eval/evaluate.py)
+The complete pipeline (`src/pipeline.py`): question check → digits + schema linker → prompt (E2 k=3) → 3B + LoRA F3 →
+value repair → validator → read-only executor. Run on Kaggle with `notebooks/eval_kaggle.ipynb`.
+Rows are compared in order only when the gold SQL has an outer ORDER BY (otherwise as a multiset).
+
+| Setting | Dev EX (97) | Egyptian | MSA |
+|---|---|---|---|
+| F3, no linker | 68.0% | 60.4% | 75.5% |
+| **F3 + schema linker** | **71.1%** | **66.7%** | 75.5% |
+
+The linker was chosen on dev. Then the **test split was run once**:
+
+| Final | Test EX (66) | Egyptian | MSA | easy | medium | hard |
+|---|---|---|---|---|---|---|
+| F3 + schema linker | **69.7%** | 72.7% | 66.7% | 91.3% | 67.9% | 40.0% |
+
+- The linker fixed 3 dev questions, all Egyptian with English course names ("ماشين ليرنينج", "IS", "NLP").
+  The glossary covers all 54 courses and 8 departments, not only the names seen in dev; still, we built it after
+  reading the dev errors, so the dev gain is slightly optimistic. The test number is the honest one.
+- Safety: requests to change data refused 5/5 (dev) and 3/3 (test). Ambiguous and unanswerable questions: not detected.
+- Test is small (66 questions: one question = 1.5 points), so Egyptian 72.7% vs MSA 66.7% on test is within noise.
+
 ## Conclusions so far
 
 1. **Training format matters.** The same 2,000 questions gave 20.6% (v1) or 34.0% (v2) depending only on how the prompt was built.

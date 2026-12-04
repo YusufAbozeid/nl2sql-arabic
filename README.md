@@ -49,7 +49,20 @@ Each one alone blocks writes; a bug in one is caught by the next.
 EX = execution accuracy (same rows as the gold query). EM = official Spider exact-match script.
 Full details: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 
-<!-- RESULTS_FINAL -->
+### The full system (eval/evaluate.py, `notebooks/eval_kaggle.ipynb`)
+The whole pipeline above, on our university database. The schema linker was kept because it was better **on dev**;
+only then was the test split run, **once**.
+
+| | Dev, 97 questions | **Test, 66 questions (final)** |
+|---|---|---|
+| 3B + LoRA, no schema linker | 68.0% (Egyptian 60.4%, MSA 75.5%) | – |
+| **3B + LoRA + schema linker** | **71.1%** (Egyptian 66.7%, MSA 75.5%) | **69.7%** (Egyptian 72.7%, MSA 66.7%) |
+
+- The linker only changes questions with English or Egyptian course names, so MSA stays the same and Egyptian rises by 6.3 points.
+- By difficulty on test: easy 91.3%, medium 67.9%, hard 40.0%.
+- **Safety:** every request to change the data was refused (dev 5/5, test 3/3).
+- Ambiguous (dev 7, test 5) and unanswerable (dev 5, test 4) questions are not detected; see Limitations.
+- The test split was opened only for this one run.
 
 ## Run it
 ```powershell
