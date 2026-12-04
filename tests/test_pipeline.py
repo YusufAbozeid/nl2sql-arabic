@@ -92,4 +92,6 @@ def test_messages_for_every_case(monkeypatch):
     monkeypatch.setattr(llm, "generate", lambda prompt: "SELECT full_name FROM students WHERE gpa > 5")
     assert "مفيش ولا نتيجة" in pipeline.message(pipeline.answer("مين معدله فوق 5؟"))
     monkeypatch.setattr(llm, "generate", lambda prompt: "SELECT COUNT(*) FROM students")
-    assert "لقيت 1" in pipeline.message(pipeline.answer("كام طالب؟"))
+    assert "نتيجة واحدة" in pipeline.message(pipeline.answer("كام طالب؟"))
+    monkeypatch.setattr(llm, "generate", lambda prompt: "SELECT full_name FROM students LIMIT 5")
+    assert pipeline.message(pipeline.answer("أي 5 طلبة")) == "لقيت 5 نتايج."
