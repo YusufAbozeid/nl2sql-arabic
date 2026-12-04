@@ -15,6 +15,8 @@ Usage (on Colab):
   python train/eval_ar_spider.py --ar-spider /content/Ar-Spider --n 300
   python train/eval_ar_spider.py --ar-spider /content/Ar-Spider --n 300 --adapter /content/adapter_msa_2k_v2
   python train/eval_ar_spider.py --ar-spider /content/Ar-Spider --n 0 ...   (all 1,034)
+  python train/eval_ar_spider.py --ar-spider ... --questions data/eval/egyptian_eval_50.jsonl --field egyptian
+      (our Egyptian rewrites of Ar-Spider evaluation questions; --field msa asks the same questions in MSA)
 """
 import argparse
 import json
@@ -53,14 +55,21 @@ def main():
     parser.add_argument("--adapter", default=None)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--out", default=None, help="save predictions as jsonl")
+    parser.add_argument("--questions", default=None, help="jsonl with db_id, query and a question field")
+    parser.add_argument("--field", default="egyptian", help="which question field of --questions to ask")
     args = parser.parse_args()
 
     base = Path(args.ar_spider)
     schemas = {d["db_id"]: schema_text(d) for d in json.load(open(base / "tables.json", encoding="utf-8"))}
-    dev = json.load(open(base / "Ar_dev_spider.json", encoding="utf-8"))
-    random.Random(args.seed).shuffle(dev)
-    if args.n:
-        dev = dev[: args.n]
+    if args.questions:
+        # same SQL and databases as Ar-Spider's evaluation set, only the wording changes
+        rows = [json.loads(line) for line in open(args.questions, encoding="utf-8")]
+        dev = [{"db_id": r["db_id"], "query": r["query"], "question": r[args.field]} for r in rows]
+    else:
+        dev = json.load(open(base / "Ar_dev_spider.json", encoding="utf-8"))
+        random.Random(args.seed).shuffle(dev)
+        if args.n:
+            dev = dev[: args.n]
 
     llm.load_model(args.model, adapter=args.adapter)
     correct, errors, start, preds = 0, 0, time.time(), []
@@ -79,6 +88,8 @@ def main():
             print(f"  {i + 1}/{len(dev)}  EX so far {correct / (i + 1):.1%}  ({time.time() - start:.0f}s)", flush=True)
 
     name = args.adapter or args.model
+    if args.questions:
+        name += f" on {Path(args.questions).name} ({args.field})"
     print(f"RESULT {name}: EX = {correct}/{len(dev)} = {correct / len(dev):.1%}   SQL errors: {errors}")
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
