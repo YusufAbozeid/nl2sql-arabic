@@ -141,7 +141,7 @@ The linker was chosen on dev. Then the **test split was run once**:
 |---|---|---|---|---|---|---|
 | F3 + schema linker | **69.7%** | 72.7% | 66.7% | 91.3% | 67.9% | 40.0% |
 
-- The linker fixed 3 dev questions, all Egyptian with English course names ("ماشين ليرنينج", "IS", "NLP").
+- The linker gained 3 dev questions (net), all on the Egyptian side, where English course names appear ("ماشين ليرنينج", "IS", "NLP").
   The glossary covers all 54 courses and 8 departments, not only the names seen in dev; still, we built it after
   reading the dev errors, so the dev gain is slightly optimistic. The test number is the honest one.
 - Safety: requests to change data refused 5/5 (dev) and 3/3 (test). Ambiguous and unanswerable questions: not detected.
