@@ -8,3 +8,6 @@ __pycache__/
 
 # trained adapters are too big for git (kept as a private Kaggle dataset)
 models/
+
+# Ar-Spider is downloaded, not stored in git
+data/external/
