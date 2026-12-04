@@ -82,3 +82,14 @@ def test_adapter_found_from_env(monkeypatch, tmp_path):
 def test_no_adapter_found(monkeypatch, tmp_path):
     monkeypatch.setattr(pipeline, "ADAPTER_PLACES", [None, str(tmp_path / "missing")])
     assert pipeline.find_adapter() is None
+
+
+def test_messages_for_every_case(monkeypatch):
+    assert "اكتب" in pipeline.message(pipeline.answer(""))
+    assert "بيقرا الداتا بس" in pipeline.message(pipeline.answer("احذف جدول التسجيلات"))
+    monkeypatch.setattr(llm, "generate", lambda prompt: "SELECT scholarship FROM students")
+    assert "مش قادر أجاوب" in pipeline.message(pipeline.answer("مين واخد منحة؟"))
+    monkeypatch.setattr(llm, "generate", lambda prompt: "SELECT full_name FROM students WHERE gpa > 5")
+    assert "مفيش ولا نتيجة" in pipeline.message(pipeline.answer("مين معدله فوق 5؟"))
+    monkeypatch.setattr(llm, "generate", lambda prompt: "SELECT COUNT(*) FROM students")
+    assert "لقيت 1" in pipeline.message(pipeline.answer("كام طالب؟"))

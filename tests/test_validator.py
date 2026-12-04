@@ -75,3 +75,8 @@ def test_polite_and_second_person_forms():
 
 def test_ghayr_as_other_than_is_not_a_verb():
     assert check_question("مين الطلبة غير الناجحين؟") is None
+
+
+def test_empty_and_very_long_questions_refused():
+    assert check_question("   ")
+    assert check_question("كام طالب؟ " * 100)

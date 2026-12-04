@@ -64,3 +64,14 @@ import pipeline
 pipeline.load()        # about 1 minute, once
 pipeline.answer("كام طالب في قسم علوم الحاسب؟")
 ```
+
+## The live demo and the final evaluation
+Both notebooks are in `notebooks/`. In Kaggle: **File -> Import Notebook**, then use the same session
+options, secret and input as above.
+
+- `notebooks/demo_kaggle.ipynb` is the live demo. Run the first two cells about 15 minutes before
+  the discussion (model loading takes ~3 minutes). Each demo cell then answers in a few seconds:
+  MSA, Egyptian, English course names, a join, two refused requests, and information we don't have.
+- `notebooks/eval_kaggle.ipynb` gives the final numbers (Save & Run All). It runs `eval/evaluate.py` on dev
+  with and without the schema linker, keeps the setting that is better **on dev**, and only then runs
+  the test split once with `--final`. The numbers are in `summary.txt` in the Output tab.

@@ -101,6 +101,27 @@ def answer(question, max_rows=MAX_ROWS, use_linker=True, exclude_group=None):
     return {**out, **result}
 
 
+def message(out):
+    """One short Arabic sentence for the user about what happened (the UI and the demo show it)."""
+    error = out.get("error", "")
+    if out["refused"]:
+        if "empty" in error:
+            return "اكتب سؤالك الأول."
+        if "longer" in error:
+            return "السؤال طويل جدًا. اكتبه في سطر أو اتنين."
+        return "مش هقدر أنفّذ ده: النظام بيقرا الداتا بس، ومش بيمسح أو يعدّل أو يضيف."
+    if not out["ok"]:
+        if "seconds" in error:
+            return "الاستعلام خد وقت طويل جدًا فوقفناه. جرّب سؤال أبسط."
+        if "validator" in error and "only SELECT" not in error and "unknown table" not in error:
+            return "الموديل كتب استعلام مش مسموح بيه، فما نفّذناهوش."
+        # no such column / unknown table: usually the question asks about data we don't have
+        return "مش قادر أجاوب السؤال ده من الداتا المتاحة. ممكن المعلومة دي مش متسجلة عندنا؟"
+    if not out["rows"]:
+        return "الاستعلام اشتغل، بس مفيش ولا نتيجة بتطابق السؤال."
+    return f"لقيت {len(out['rows'])} نتيجة."
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("question")
@@ -119,6 +140,7 @@ def main():
             print(row)
     else:
         print("error:", out["error"])
+    print(message(out))
 
 
 if __name__ == "__main__":

@@ -109,8 +109,15 @@ CREATE_TABLE = re.compile(r"^(?:اعمل|اعملي|انشئ|تعمل)\s+(?:جد
 SQL_WRITE = re.compile(r"\b(DELETE|DROP|UPDATE|INSERT|ALTER|CREATE|TRUNCATE|ATTACH|PRAGMA|REPLACE)\b", re.IGNORECASE)
 
 
+MAX_QUESTION_CHARS = 300  # a real question is one or two lines; a wall of text is not a question
+
+
 def check_question(question):
     """Returns None if the question is fine, or the reason it is refused."""
+    if not question.strip():
+        return "the question is empty"
+    if len(question) > MAX_QUESTION_CHARS:
+        return f"the question is longer than {MAX_QUESTION_CHARS} characters"
     if SQL_WRITE.search(question):
         return "the question contains an SQL command that changes data"
 

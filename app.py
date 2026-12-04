@@ -40,28 +40,31 @@ examples = ["كام طالب في قسم علوم الحاسب؟", "مين ال�
 choice = st.selectbox("أو جرّب سؤال جاهز:", [""] + examples)
 question = st.text_input("سؤالك:", value=choice)
 
-if st.button("اسأل", type="primary") and question.strip():
-    out = pipeline.answer(question.strip())
+if st.button("اسأل", type="primary"):
+    try:
+        out = pipeline.answer(question.strip())
+    except Exception as e:  # e.g. the GPU runs out of memory: show it, don't crash the page
+        st.error(f"حصلت مشكلة في تشغيل الموديل: {e}")
+        st.stop()
 
     if out["refused"]:
-        st.error("مش هقدر أنفّذ ده: النظام بيقرا الداتا بس، ومش بيمسح أو يعدّل أو يضيف.")
+        st.error(pipeline.message(out))
     else:
         if out["links"]:
             st.info("فهمت السؤال كده: " + out["model_question"])
         st.subheader("الـ SQL")
         st.code(out["sql"] or "", language="sql")
 
-        if out["ok"]:
-            if out["rows"]:
-                st.subheader(f"النتيجة ({len(out['rows'])} صف)")
-                st.dataframe(pd.DataFrame(out["rows"], columns=out["columns"]), use_container_width=True)
-                if len(out["rows"]) == pipeline.MAX_ROWS:
-                    st.caption(f"بنعرض أول {pipeline.MAX_ROWS} صف بس.")
-            else:
-                # say it clearly instead of showing an empty table
-                st.warning("الكويري اشتغلت، بس مفيش ولا صف بيطابق السؤال.")
+        if out["ok"] and out["rows"]:
+            st.success(pipeline.message(out))
+            st.dataframe(pd.DataFrame(out["rows"], columns=out["columns"]), use_container_width=True)
+            if len(out["rows"]) == pipeline.MAX_ROWS:
+                st.caption(f"بنعرض أول {pipeline.MAX_ROWS} صف بس.")
+        elif out["ok"]:
+            st.warning(pipeline.message(out))
         else:
-            st.error("الكويري ما اشتغلتش: " + out["error"])
+            st.error(pipeline.message(out))
+            st.caption("التفاصيل: " + out["error"])
 
         times = "  ·  ".join(f"{k}: {v:.2f}s" for k, v in out["seconds"].items())
         st.caption("الوقت: " + times)
