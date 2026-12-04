@@ -1,21 +1,19 @@
 import difflib
-import re
 import sqlite3
 from pathlib import Path
 
 import sqlglot
 from sqlglot import exp
 
+from normalize import normalize as normalize_arabic
+
 DB_PATH = Path(__file__).resolve().parent.parent / "data" / "university.db"
 
 
 def normalize(text):
-    # same idea as the Arabic normalizer: unify letters that people write in different ways
-    text = re.sub("[ً-ْـ]", "", text)  # diacritics + tatweel
-    text = re.sub("[أإآ]", "ا", text)
-    text = text.replace("ة", "ه").replace("ى", "ي")
+    # the Arabic normalizer (letters, diacritics, digits), plus one more step for matching values:
     # drop "ال" at the start of every word, so "جيزة" and "الجيزة" give the same key
-    words = [w[2:] if w.startswith("ال") and len(w) > 3 else w for w in text.split()]
+    words = [w[2:] if w.startswith("ال") and len(w) > 3 else w for w in normalize_arabic(text).split()]
     return " ".join(words)
 
 

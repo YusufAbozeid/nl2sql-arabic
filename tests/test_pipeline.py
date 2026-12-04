@@ -20,7 +20,7 @@ def test_answer_runs_the_sql(monkeypatch):
     monkeypatch.setattr(llm, "generate", fake_generate)
     out = pipeline.answer("كام طالب في الجامعة؟")
 
-    assert out["sql"] == "SELECT COUNT(*) FROM students"
+    assert out["sql"] == "SELECT COUNT(*) FROM students LIMIT 100"
     assert out["ok"] is True
     assert out["rows"][0][0] > 0
     # the prompt has the schema, 3 examples and the question at the end
@@ -37,9 +37,40 @@ def test_bad_sql_returns_error_not_crash(monkeypatch):
 
 
 def test_write_queries_are_blocked(monkeypatch):
+    # the question looks harmless, but the model writes a DELETE: the validator stops it
     monkeypatch.setattr(llm, "generate", lambda prompt: "DELETE FROM students")
-    out = pipeline.answer("امسح الطلاب")
+    out = pipeline.answer("كام طالب؟")
     assert out["ok"] is False
+    assert "validator" in out["error"]
+
+
+def test_write_request_is_refused_before_the_model(monkeypatch):
+    def must_not_run(prompt):
+        raise AssertionError("the model should not be called")
+
+    monkeypatch.setattr(llm, "generate", must_not_run)
+    out = pipeline.answer("امسح الطلاب")
+    assert out["ok"] is False and out["refused"] is True
+
+
+def test_linker_rewrites_the_question_the_model_sees(monkeypatch):
+    seen = {}
+
+    def fake_generate(prompt):
+        seen["prompt"] = prompt
+        return "SELECT COUNT(*) FROM courses"
+
+    monkeypatch.setattr(llm, "generate", fake_generate)
+    out = pipeline.answer("مين بيدرّس ماشين ليرنينج في ترم ٢٠٢٥؟")
+    assert out["model_question"] == "مين بيدرّس تعلم الآلة في ترم 2025؟"
+    assert out["links"] == [("ماشين ليرنينج", "تعلم الآلة")]
+    assert seen["prompt"].endswith("Question: مين بيدرّس تعلم الآلة في ترم 2025؟\nSQL:")
+
+
+def test_limit_added_for_users_not_for_evaluation(monkeypatch):
+    monkeypatch.setattr(llm, "generate", lambda prompt: "SELECT full_name FROM students")
+    assert len(pipeline.answer("كل الطلبة")["rows"]) == 100
+    assert len(pipeline.answer("كل الطلبة", max_rows=None)["rows"]) == 500
 
 
 def test_adapter_found_from_env(monkeypatch, tmp_path):

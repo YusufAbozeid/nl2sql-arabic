@@ -1,12 +1,16 @@
 """
 The whole system in one place: Arabic question in, SQL + result rows out.
 
-  question -> prompt (schema + value hints + 3 similar examples)
-           -> Qwen2.5-Coder-3B + our LoRA adapter (F3)
-           -> extract_sql -> value repair -> read-only executor
+  question -> check_question   (refuse "delete / change ..." requests)      validator.py
+           -> digits + schema linker ("ماشين ليرنينج" -> "تعلم الآلة")   normalize.py, schema_linker.py
+           -> prompt (schema + value hints + 3 similar examples)        prompt_builder.py
+           -> Qwen2.5-Coder-3B + our LoRA adapter (F3)                  llm.py
+           -> extract_sql -> value repair                               llm.py, value_repair.py
+           -> validate (one SELECT, known tables, LIMIT)                validator.py
+           -> read-only executor                                        executor.py
 
-These are the same steps eval_dev.py measured (68.0% on our dev questions), so the
-demo behaves like the number we report.
+eval/evaluate.py runs exactly this function on the dev questions, so the demo behaves
+like the number we report.
 
 Usage (on a GPU, e.g. Kaggle with the dataset nl2sql-arabic-adapter-f3 added as input):
   python src/pipeline.py "كام طالب في قسم علوم الحاسب؟"
@@ -14,11 +18,15 @@ Usage (on a GPU, e.g. Kaggle with the dataset nl2sql-arabic-adapter-f3 added as 
 """
 import argparse
 import os
+import time
 from pathlib import Path
 
 import llm
 from executor import run_query
+from normalize import to_western_digits
 from prompt_builder import build_prompt, load_similar_examples
+from schema_linker import link
+from validator import MAX_ROWS, check_question, validate
 from value_repair import repair_values
 
 # where the adapter is looked for, in order:
@@ -52,13 +60,45 @@ def load(use_adapter=True):
     return adapter
 
 
-def answer(question):
-    examples = load_similar_examples(question, K_EXAMPLES)
-    prompt = build_prompt(question, examples)
-    sql = repair_values(llm.extract_sql(llm.generate(prompt)))
-    result = run_query(sql)
+def answer(question, max_rows=MAX_ROWS, use_linker=True, exclude_group=None):
+    """Returns a dict with every step, so the UI can show it and the evaluation can score it:
+    question, model_question, links, sql, ok, and columns + rows (if ok) or error (if not).
+    refused=True means we did not even ask the model (a request to change the data).
+    max_rows=None: no LIMIT added (evaluation). exclude_group: evaluation only, never show
+    the model the question's own twin as an example."""
+    out = {"question": question, "model_question": question, "links": [], "sql": None,
+           "refused": False, "seconds": {}}
+
+    reason = check_question(question)
+    if reason:
+        return {**out, "ok": False, "refused": True, "error": reason}
+
+    start = time.time()
+    q = to_western_digits(question)
+    if use_linker:
+        q, out["links"] = link(q)
+    out["model_question"] = q
+
+    examples = load_similar_examples(q, K_EXAMPLES, exclude_group=exclude_group)
+    prompt = build_prompt(q, examples)
+    out["seconds"]["prompt"] = time.time() - start
+
+    start = time.time()
+    raw = llm.generate(prompt)
+    out["seconds"]["model"] = time.time() - start
+
+    sql = repair_values(llm.extract_sql(raw))
+    out["sql"] = sql
+    checked = validate(sql, max_rows=max_rows)
+    if not checked["ok"]:
+        return {**out, "ok": False, "error": "rejected by the validator: " + checked["error"]}
+
+    start = time.time()
+    result = run_query(checked["sql"])
+    out["seconds"]["database"] = time.time() - start
+    out["sql"] = checked["sql"]
     # result is {"ok": True, "columns": [...], "rows": [...]} or {"ok": False, "error": "..."}
-    return {"question": question, "sql": sql, **result}
+    return {**out, **result}
 
 
 def main():
@@ -70,6 +110,8 @@ def main():
     adapter = load(use_adapter=not args.no_adapter)
     print("model:", llm.MODEL_NAME, "+", adapter or "no adapter")
     out = answer(args.question)
+    if out["links"]:
+        print("understood as:", out["model_question"])
     print("SQL:", out["sql"])
     if out["ok"]:
         print(out["columns"])

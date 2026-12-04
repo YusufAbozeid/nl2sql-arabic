@@ -6,10 +6,25 @@ from pathlib import Path
 DB_PATH = Path(__file__).resolve().parent.parent / "data" / "university.db"
 
 
+# the only things a query may do: read columns, call functions (COUNT, AVG ...),
+# run a SELECT, and use WITH RECURSIVE. Anything else (ATTACH, PRAGMA, writes) is denied.
+ALLOWED_ACTIONS = {sqlite3.SQLITE_READ, sqlite3.SQLITE_SELECT, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
+
+
+def only_reads(action, arg1, arg2, db_name, trigger):
+    # sqlite asks this function before every step of a query
+    if action in ALLOWED_ACTIONS:
+        return sqlite3.SQLITE_OK
+    return sqlite3.SQLITE_DENY
+
+
 def get_connection():
     # mode=ro opens the file read-only, so DELETE / UPDATE / DROP will fail
     uri = "file:" + DB_PATH.as_posix() + "?mode=ro"
-    return sqlite3.connect(uri, uri=True)
+    conn = sqlite3.connect(uri, uri=True)
+    # a second lock from inside sqlite: even ATTACH (open another file) and PRAGMA are refused
+    conn.set_authorizer(only_reads)
+    return conn
 
 
 def run_query(sql, timeout=5):

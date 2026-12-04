@@ -37,3 +37,13 @@ def test_slow_query_is_stopped():
     result = run_query(forever, timeout=1)
     assert result["ok"] == False
     assert "seconds" in result["error"]
+
+
+def test_authorizer_blocks_attach_and_pragma():
+    assert run_query("ATTACH DATABASE ':memory:' AS other")["ok"] is False
+    assert run_query("PRAGMA table_info(students)")["ok"] is False
+
+
+def test_authorizer_allows_cte_and_functions():
+    out = run_query("WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 3) SELECT COUNT(*), MAX(x) FROM n")
+    assert out["ok"] and out["rows"] == [(3, 3)]
