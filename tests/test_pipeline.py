@@ -101,3 +101,15 @@ def test_model_is_not_loaded_twice(monkeypatch):
     # if the same model is already in memory, load_model returns before importing torch
     monkeypatch.setattr(llm, "loaded", (llm.MODEL_NAME, "some/adapter"))
     llm.load_model(adapter="some/adapter")  # would take a minute (or fail without a GPU) if it loaded
+
+
+def test_refuses_to_load_when_the_gpu_is_full(monkeypatch):
+    # a second copy of the app holds the GPU: loading must stop with a clear error,
+    # not spill the model onto the CPU (slow, and the LoRA weights would not apply)
+    import pytest
+    torch = pytest.importorskip("torch")
+    monkeypatch.setattr(llm, "loaded", None)
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "mem_get_info", lambda: (1e9, 8e9))
+    with pytest.raises(llm.NotEnoughGPUMemory):
+        llm.load_model(adapter="some/adapter")
