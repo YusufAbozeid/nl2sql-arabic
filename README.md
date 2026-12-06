@@ -16,7 +16,7 @@ Its best result is **66.63% exact match** with large models.
 1. **Egyptian Arabic.** We wrote 1,500 Egyptian versions of Ar-Spider training questions (same SQL) and trained on
    them together with the 8,657 MSA questions. As far as we know, no published Arabic text-to-SQL work covers a dialect.
 2. **A small open model.** Qwen2.5-Coder-**3B** with LoRA (about 30M trainable parameters, 1% of the model), trained on one free Kaggle T4 GPU
-   in 2.5 hours. It reaches **59.0% exact match** on all 1,034 Ar-Spider evaluation questions (61.2% execution accuracy),
+   in 2.6 hours. It reaches **59.0% exact match** on all 1,034 Ar-Spider evaluation questions (61.2% execution accuracy),
    against 51.5% execution accuracy for the same model without our training.
 3. **A full system, not only a model:** our own university database, schema linking for English/Egyptian course names,
    a validator and two more safety layers, an evaluation harness and a UI.

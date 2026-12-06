@@ -31,7 +31,7 @@ del token
 ```
 
 Then **Save Version -> Save & Run All (Commit) -> Save**. You can close the browser.
-The run takes about 4 hours (2.5 h training + evaluation).
+The run takes about 4 hours (2.6 h training + evaluation).
 
 ## Results
 Open the notebook -> **Output** tab:
