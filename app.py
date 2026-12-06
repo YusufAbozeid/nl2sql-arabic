@@ -242,7 +242,13 @@ st.markdown(f'<div class="mast">{MARK}<div><div class="name"><h1>بيان</h1><s
             unsafe_allow_html=True)
 
 with st.spinner("بنحمّل الموديل، أول مرة بس، حوالي دقيقة..."):
-    adapter = load_model()
+    try:
+        adapter = load_model()
+    except pipeline.llm.NotEnoughGPUMemory as e:
+        st.error("كارت الشاشة مش فاضي كفاية للموديل. غالبًا في نسخة تانية من البرنامج شغالة: "
+                 "اقفل كل نوافذ الـ terminal اللي فيها streamlit (Ctrl+C) وشغّله مرة واحدة بس.")
+        st.caption(str(e))
+        st.stop()
 if adapter is None:
     st.warning("الـ adapter مش موجود: الإجابات جاية من الموديل الأساسي من غير التدريب بتاعنا.")
 

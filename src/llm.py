@@ -5,6 +5,12 @@ SYSTEM_PROMPT = "You are an expert SQLite assistant. Return only one SQL query, 
 model = None
 tokenizer = None
 loaded = None  # (model_name, adapter) of the model in memory
+# the 3B model in float16 needs ~6.2 GB for its weights, plus room to generate
+NEEDED_GPU_BYTES = 6.5e9
+
+
+class NotEnoughGPUMemory(RuntimeError):
+    pass
 
 
 def load_model(model_name=MODEL_NAME, adapter=None):
@@ -18,6 +24,13 @@ def load_model(model_name=MODEL_NAME, adapter=None):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
+    if torch.cuda.is_available():
+        free, _ = torch.cuda.mem_get_info()
+        if free < NEEDED_GPU_BYTES:
+            # usually a second copy of the app is already running and holds the GPU.
+            # Loading anyway would put part of the model on the CPU: very slow, and the
+            # LoRA weights are not applied to those parts, so the answers would be wrong.
+            raise NotEnoughGPUMemory(f"only {free / 1e9:.1f} GB free on the GPU, need {NEEDED_GPU_BYTES / 1e9:.1f} GB")
     tokenizer = AutoTokenizer.from_pretrained(model_name)
     model = AutoModelForCausalLM.from_pretrained(model_name, dtype=torch.float16, device_map="auto")
     if adapter:
