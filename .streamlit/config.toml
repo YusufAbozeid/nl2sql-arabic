@@ -1,0 +1,17 @@
+# one fixed light theme, so the demo looks the same on any laptop (system dark mode or not)
+[theme]
+base = "light"
+primaryColor = "#2B4C9B"
+backgroundColor = "#F4F6F8"
+secondaryBackgroundColor = "#E9EDF2"
+textColor = "#18263A"
+
+[client]
+toolbarMode = "minimal"
+showSidebarNavigation = false
+
+[server]
+# don't watch the source files: when a file changed while the app ran, Streamlit re-imported our
+# modules and loaded a second copy of the model, which does not fit in an 8 GB GPU.
+# After changing the code, restart the app (Ctrl+C, then streamlit run app.py).
+fileWatcherType = "none"

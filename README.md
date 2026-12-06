@@ -1,6 +1,6 @@
-# Arabic NL → SQL (MSA + Egyptian Arabic)
+# Bayan (بيان): ask a university database in Arabic, MSA or Egyptian
 
-Ask a university database a question in Modern Standard Arabic **or Egyptian Arabic**, get the SQL and the answer.
+**Bayan** (بيان, "data" and "a clear statement") answers questions in Modern Standard Arabic **or Egyptian Arabic**: it writes the SQL, runs it read-only, and shows the rows.
 
 ```
 "مين اللي بيدرّس ماشين ليرنينج؟"
