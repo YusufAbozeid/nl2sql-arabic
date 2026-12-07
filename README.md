@@ -1,113 +1,142 @@
-# Bayan (بيان): ask a university database in Arabic, MSA or Egyptian
+<p align="center">
+  <img src="assets/bayan.svg" width="88" alt="Bayan logo">
+</p>
 
-**Bayan** (بيان, "data" and "a clear statement") answers questions in Modern Standard Arabic **or Egyptian Arabic**: it writes the SQL, runs it read-only, and shows the rows.
+<h1 align="center">Bayan (بيان)</h1>
 
+<p align="center">
+  Ask a university database in Arabic, <b>MSA or Egyptian</b>. Bayan writes the SQL, runs it read-only and shows the rows.
+</p>
+
+<p align="center">
+  <img alt="tests" src="https://github.com/YusufAbozeid/nl2sql-arabic/actions/workflows/tests.yml/badge.svg">
+  <img alt="python" src="https://img.shields.io/badge/python-3.12-2B4C9B">
+  <img alt="model" src="https://img.shields.io/badge/model-Qwen2.5--Coder--3B%20%2B%20LoRA-2B4C9B">
+  <img alt="DEPI" src="https://img.shields.io/badge/DEPI-2026-E0B04A">
+</p>
+
+<p align="center"><img src="assets/numbers.svg" alt="69.7% on the test set, 59.0% exact match on Ar-Spider, +10 points in Egyptian, 3B parameters" width="760"></p>
+
+## One question, start to finish
+
+```mermaid
+flowchart LR
+    A["مين اللي بيدرّس ماشين ليرنينج؟<br/><i>Who teaches machine learning?</i>"] --> B["مين اللي بيدرّس تعلم الآلة؟<br/><i>course name linked</i>"]
+    B --> C["SELECT i.full_name<br/>FROM courses c JOIN instructors i …<br/>WHERE c.title_ar = 'تعلم الآلة'"]
+    C --> D["the rows + one Arabic sentence"]
+    classDef q fill:#F4F6F8,stroke:#B9C4D6,color:#18263A
+    classDef sql fill:#18263A,stroke:#18263A,color:#F4F6F8
+    classDef ok fill:#2B4C9B,stroke:#2B4C9B,color:#ffffff
+    class A,B q
+    class C sql
+    class D ok
 ```
-"مين اللي بيدرّس ماشين ليرنينج؟"
-  → understood as: "مين اللي بيدرّس تعلم الآلة؟"
-  → SELECT i.full_name FROM courses c JOIN instructors i ON c.instructor_id = i.instructor_id WHERE c.title_ar = 'تعلم الآلة'
-  → the rows
-```
 
-## What we add to the Ar-Spider paper
-Ar-Spider (Almohaimeed et al., 2024) is the Arabic version of Spider, in **Modern Standard Arabic only**.
-Its best result is **66.63% exact match** with large models.
+## What we add to Ar-Spider
 
-1. **Egyptian Arabic.** We wrote 1,500 Egyptian versions of Ar-Spider training questions (same SQL) and trained on
-   them together with the 8,657 MSA questions. As far as we know, no published Arabic text-to-SQL work covers a dialect.
-2. **A small open model.** Qwen2.5-Coder-**3B** with LoRA (about 30M trainable parameters, 1% of the model), trained on one free Kaggle T4 GPU
-   in 2.6 hours. It reaches **59.0% exact match** on all 1,034 Ar-Spider evaluation questions (61.2% execution accuracy),
-   against 51.5% execution accuracy for the same model without our training.
-3. **A full system, not only a model:** our own university database, schema linking for English/Egyptian course names,
-   a validator and two more safety layers, an evaluation harness and a UI.
+Ar-Spider (Almohaimeed et al., 2024) is the Arabic Spider, **MSA only**. Its best result is **66.63% exact match** (a graph parser).
 
-**Does the Egyptian data itself help?** We trained the same model again **without** it and asked both models the same
-50 questions, once in Egyptian and once in MSA:
+| | What | Result |
+|---|---|---|
+| **1. Egyptian Arabic** | 1,500 Egyptian rewrites of Ar-Spider questions (same SQL), trained with the 8,657 MSA ones. No published Arabic text-to-SQL work covers a dialect, as far as we know. | **+10 points** on Egyptian questions |
+| **2. A small open model** | Qwen2.5-Coder-**3B** + LoRA: about 30M trainable parameters (1%), 2.6 h on one free Kaggle T4. | **59.0% EM** on all 1,034 Ar-Spider questions |
+| **3. A full system** | Our own university database, schema linking for English and Egyptian names, three safety layers, evaluation harness, UI. | **69.7%** on the test set |
 
-| Same 50 questions | Base 3B | Trained without Egyptian | **Trained with Egyptian (ours)** |
-|---|---|---|---|
-| asked in Egyptian | 40% | 58% | **68%** |
-| asked in MSA | 42% | 54% | **54%** |
+<p align="center"><img src="assets/ablation.svg" alt="Same 50 questions. In Egyptian: base 40%, without Egyptian data 58%, with it 68%. In MSA: 42%, 54%, 54%." width="760"></p>
 
-+10 points in Egyptian, nothing lost in MSA. The price: 1.6 points less on Ar-Spider (62.8% → 61.2% EX), which is MSA only.
-Details: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md#ablation-does-the-egyptian-data-help-notebooksablation_kaggleipynb).
+The Egyptian data adds 10 points in Egyptian and costs nothing in MSA. The price: 1.6 points on Ar-Spider (62.8% → 61.2% EX), which is MSA only. [Details](docs/EXPERIMENTS.md#ablation-does-the-egyptian-data-help-notebooksablation_kaggleipynb).
 
 ## Architecture
+
+One function, `answer()` in [`src/pipeline.py`](src/pipeline.py), runs every step. The evaluation calls the same function, so the demo behaves like the numbers.
+
+```mermaid
+flowchart TD
+    Q(["Arabic question"]) --> C["Check the question<br/>validator.py"]
+    C -- "delete / change / add" --> X(["refused, model never runs"])
+    C --> L["Digits + schema linker<br/>٢٠٢٦ → 2026, ماشين ليرنينج‎ → ‎تعلم الآلة<br/>normalize.py, schema_linker.py"]
+    L --> P["Prompt<br/>schema + real names + 3 most similar examples<br/>prompt_builder.py"]
+    P --> M[["Qwen2.5-Coder-3B + our LoRA<br/>greedy decoding, llm.py"]]
+    M --> R["Extract SQL + repair values<br/>llm.py, value_repair.py"]
+    R --> V["Validate the SQL<br/>one SELECT, known tables, LIMIT 100<br/>validator.py"]
+    V -- "anything else" --> X2(["rejected"])
+    V --> E[("Read-only SQLite<br/>mode=ro + authorizer + 5 s<br/>executor.py")]
+    E --> A(["Rows + Arabic sentence"])
+    classDef model fill:#2B4C9B,stroke:#2B4C9B,color:#fff
+    classDef guard fill:#FBF1DA,stroke:#E0B04A,color:#18263A
+    classDef stop fill:#F4F6F8,stroke:#B9C4D6,color:#56657C
+    class M model
+    class C,V,E guard
+    class X,X2 stop
 ```
-question
-  → check_question       refuse "delete / change / add ..." requests, empty or very long input   src/validator.py
-  → digits + linker      ٢٠٢٦ → 2026, "ماشين ليرنينج" → "تعلم الآلة"                          src/normalize.py, src/schema_linker.py
-  → prompt               schema + real department/course names + 3 most similar examples          src/prompt_builder.py
-  → model                Qwen2.5-Coder-3B-Instruct + our LoRA adapter, greedy decoding            src/llm.py
-  → extract + repair     keep only the SQL; fix values that are not in the database ('جيزة')      src/llm.py, src/value_repair.py
-  → validate             one SELECT / UNION only, known tables only, no file functions, LIMIT 100 src/validator.py
-  → execute              read-only file (mode=ro) + SQLite authorizer (reads only) + 5 s timeout  src/executor.py
-  → answer               rows + one clear Arabic sentence                                          src/pipeline.py
-```
-**Safety in three independent layers:** the validator, the read-only database file, and the SQLite authorizer.
-Each one alone blocks writes; a bug in one is caught by the next.
+
+**Safety:** the gold steps each block writes on their own, so a bug in one is caught by the next. Every request to change the data was refused (dev 5/5, test 3/3).
 
 ## Results
-| | Our university DB (97 dev questions, EX) | Ar-Spider 1,034 (EX) | Ar-Spider 1,034 (EM) |
-|---|---|---|---|
-| Qwen2.5-Coder-3B, no training | 66.0% (MSA 78%, Egyptian 54%) | 51.5% | – |
-| **+ our LoRA (MSA + Egyptian + university)** | **68.0%** (MSA 76%, Egyptian 60%) | **61.2%** | **59.0%** |
-| Ar-Spider paper, best | – | – | 66.63% |
 
-EX = execution accuracy (same rows as the gold query). EM = official Spider exact-match script.
-Full details: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
+<p align="center"><img src="assets/results.svg" alt="Base model vs our system: university dev 66.0% to 71.1%, Ar-Spider execution 51.5% to 61.2%, Ar-Spider exact match 28.5% to 59.0%." width="760"></p>
 
-### The full system (eval/evaluate.py, `notebooks/eval_kaggle.ipynb`)
-The whole pipeline above, on our university database. The schema linker was kept because it was better **on dev**;
-only then was the test split run, **once**.
-
-| | Dev, 97 questions | **Test, 66 questions (final)** |
+| Full system, our university DB | Dev (97 q) | **Test (66 q, run once)** |
 |---|---|---|
-| 3B + LoRA, no schema linker | 68.0% (Egyptian 60.4%, MSA 75.5%) | – |
-| **3B + LoRA + schema linker** | **71.1%** (Egyptian 66.7%, MSA 75.5%) | **69.7%** (Egyptian 72.7%, MSA 66.7%) |
+| 3B + LoRA | 68.0% | – |
+| **3B + LoRA + schema linker** | **71.1%** | **69.7%** |
 
-- The linker only changes questions with English or Egyptian course names, so MSA stays the same and Egyptian rises by 6.3 points.
-- By difficulty on test: easy 91.3%, medium 67.9%, hard 40.0%.
-- **Safety:** every request to change the data was refused (dev 5/5, test 3/3).
-- Ambiguous (dev 7, test 5) and unanswerable (dev 5, test 4) questions are not detected; see Limitations.
-- The test split was opened only for this one run.
+Test by difficulty: easy **91.3%**, medium **67.9%**, hard **40.0%**. By dialect: Egyptian 72.7%, MSA 66.7%.
+EX = same rows as the gold query; EM = official Spider exact-match script. Every experiment: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 
 ## Run it
+
 ```powershell
 py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-pytest                                   # 81 tests, no GPU needed
-python eval/evaluate.py --cheat          # checks the evaluation itself: must print 100%
+pytest                              # 83 tests, no GPU needed
+python eval/evaluate.py --cheat     # checks the evaluation itself: must print 100%
+streamlit run app.py                # the UI (needs the model, see below)
 ```
-**The demo UI on a laptop** (NVIDIA GPU with 8 GB, e.g. RTX 3070):
+
+<details>
+<summary><b>The demo UI on a laptop</b> (NVIDIA GPU with 8 GB)</summary>
+
 1. `pip install "peft==0.21.2"` and a CUDA build of PyTorch.
-2. Put the adapter in `models/adapter_full_3b/` (download the private Kaggle dataset `nl2sql-arabic-adapter-f3`;
-   `models/` is not in git because the weights are 120 MB).
-3. `streamlit run app.py`. The first start downloads the base model Qwen2.5-Coder-3B-Instruct (~6 GB) once.
+2. Put the adapter in `models/adapter_full_3b/` (private Kaggle dataset `nl2sql-arabic-adapter-f3`, 120 MB, not in git).
+3. `streamlit run app.py`, **once**: a second copy would not fit in 8 GB, and the app refuses to load in that case.
+   The first start downloads Qwen2.5-Coder-3B-Instruct (~6 GB).
 
-Measured on an RTX 3070 Laptop (8 GB): the model loads in about 75 s, uses 6.8 GB of GPU memory at most,
-and answers in 3–7 s per question.
+On an RTX 3070 Laptop: loads in ~75 s, at most 6.8 GB of GPU memory, 3–7 s per answer.
+No laptop GPU: [docs/KAGGLE.md](docs/KAGGLE.md). CI runs `pytest` and the cheat check on every push.
+</details>
 
-On Kaggle (no laptop GPU): see [docs/KAGGLE.md](docs/KAGGLE.md).
+<details>
+<summary><b>Repository map</b></summary>
 
-**CI:** GitHub Actions runs `pytest` and the evaluation sanity check on every push (`.github/workflows/tests.yml`).
-- Live demo: `notebooks/demo_kaggle.ipynb` · UI: `streamlit run app.py`
-- Final evaluation: `notebooks/eval_kaggle.ipynb` · Egyptian ablation: `notebooks/ablation_kaggle.ipynb`
+| Path | Contents |
+|---|---|
+| `src/` | The pipeline modules (one per step above) |
+| `eval/` | `metrics.py`, `evaluate.py` |
+| `train/` | Data preparation, LoRA training, Ar-Spider EX and EM evaluation, Kaggle scripts |
+| `notebooks/` | `demo_kaggle`, `eval_kaggle`, `ablation_kaggle` |
+| `data/` | `university.db`, `questions.jsonl` (192 questions), `glossary.json`, training and evaluation sets |
+| `docs/` | `EXPERIMENTS.md`, `KAGGLE.md`, `TEAM_TASKS.md` |
+| `tests/` | 9 test files, one per module |
+</details>
 
-## Limitations (honest list)
-- Ambiguous questions ("مين أحسن طالب؟") and questions about data we don't have are answered anyway, or end in
-  "I can't answer this from the data"; the system does not ask a clarifying question.
-- The 1,500 Egyptian training questions and the 50 Egyptian evaluation questions were drafted with an AI assistant
-  and checked by executing every SQL query; part of the review was also done with AI (marked `AI (Claude)` in the files).
-- Qwen2.5-Coder-3B's license allows research use only.
+## Limitations
+
+| | |
+|---|---|
+| **Ambiguous questions** | "مين أحسن طالب؟" is answered anyway; Bayan does not ask a clarifying question yet. |
+| **About 30% wrong** | So the SQL is always shown. Hard questions reach 40%. |
+| **AI-assisted** | The Egyptian training and evaluation questions were drafted with an AI assistant and checked by running every SQL query. Parts of the code were written with an AI assistant (Claude); the commits say so. |
+| **Licence** | Qwen2.5-Coder-3B allows research use only. |
 
 ## Team
+
 | Part | Owner |
 |---|---|
-| SQL & database: validator, executor | Mostafa El-Sebaei |
+| SQL and database: validator, executor | Mostafa El-Sebaei |
 | LLM, prompting, fine-tuning, pipeline | Yusuf Abozeid |
 | Arabic: normalizer, glossary, schema linker | Ahmed Yasser |
-| Evaluation & UI | Khaled |
+| Evaluation and UI | Khaled |
 
-Parts of the code and data were written with the help of an AI assistant (Claude); the commits say so.
+<sub>DEPI 2026, Project 3: Natural Language to SQL.</sub>
