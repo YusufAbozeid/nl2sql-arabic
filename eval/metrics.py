@@ -5,6 +5,18 @@ We compare RESULTS, not SQL text: "SELECT COUNT(*) FROM students" and
 "SELECT COUNT(student_id) FROM students" are different text but the same answer.
 """
 import sqlglot
+from sqlglot import exp
+
+
+def is_syntax_valid(sql):
+    """Returns True when sql parses cleanly as a single SQLite statement."""
+    if not sql or not sql.strip():
+        return False
+    try:
+        statements = [s for s in sqlglot.parse(sql.strip().rstrip(";"), read="sqlite") if s is not None]
+    except sqlglot.errors.SqlglotError:
+        return False
+    return len(statements) == 1 and not isinstance(statements[0], exp.Command)
 
 
 def clean_row(row):

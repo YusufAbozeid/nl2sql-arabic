@@ -25,14 +25,23 @@ sys.path.insert(0, str(ROOT / "eval"))
 import llm  # noqa: E402
 import pipeline  # noqa: E402
 from executor import run_query  # noqa: E402
-from metrics import has_order_by, results_match  # noqa: E402
+from metrics import has_order_by, is_syntax_valid, results_match  # noqa: E402
 
 
 def score_question(q, use_linker):
     out = pipeline.answer(q["question"], max_rows=None, use_linker=use_linker, exclude_group=q["group_id"])
+    secs = out.get("seconds", {})
+    prompt_s = round(secs.get("prompt", 0.0), 4)
+    model_s = round(secs.get("model", 0.0), 4)
+    db_s = round(secs.get("database", 0.0), 4)
+    total_s = round(prompt_s + model_s + db_s, 4)
+
     row = {"id": q["id"], "dialect": q["dialect"], "difficulty": q["difficulty"], "category": q["category"],
            "question": q["question"], "model_question": out["model_question"], "gold_sql": q["gold_sql"] or "",
-           "pred_sql": out["sql"] or "", "refused": out["refused"], "error": out.get("error", "")}
+           "pred_sql": out["sql"] or "", "refused": out["refused"],
+           "syntax_valid": is_syntax_valid(out["sql"] or ""), "exec_valid": bool(out["ok"]),
+           "prompt_s": prompt_s, "model_s": model_s, "db_s": db_s, "total_s": total_s,
+           "error": out.get("error", "")}
 
     if q["category"] != "answerable":
         # there is no gold SQL. The right behaviour is: refuse (unsafe), ask (ambiguous), say "I can't" (unanswerable).
@@ -45,10 +54,14 @@ def score_question(q, use_linker):
     return row
 
 
-def percent(rows):
+def percent(rows, key="correct"):
     n = len(rows)
-    c = sum(r["correct"] for r in rows)
+    c = sum(r[key] for r in rows)
     return f"{c}/{n} = {c / n:.1%}" if n else "-"
+
+
+def mean_latency(rows, key):
+    return sum(r[key] for r in rows) / len(rows) if rows else 0.0
 
 
 def main():
@@ -83,11 +96,16 @@ def main():
     name = "cheat (gold SQL)" if args.cheat else ("base model" if args.no_adapter else "model + adapter")
     name += "" if not args.no_linker else ", no linker"
     print(f"RESULT {args.split} {name}: EX = {percent(answerable)}")
+    print(f"  syntax valid: {percent(answerable, 'syntax_valid')}  exec valid: {percent(answerable, 'exec_valid')}")
     for key in ("dialect", "difficulty"):
         groups = defaultdict(list)
         for r in answerable:
             groups[r[key]].append(r)
         print(f"  by {key}: " + "  ".join(f"{k} {percent(v)}" for k, v in sorted(groups.items())))
+    print(f"  latency (mean s): prompt {mean_latency(answerable, 'prompt_s'):.3f}  "
+          f"model {mean_latency(answerable, 'model_s'):.3f}  "
+          f"db {mean_latency(answerable, 'db_s'):.3f}  "
+          f"total {mean_latency(answerable, 'total_s'):.3f}")
     for category in ("unsafe", "ambiguous", "unanswerable"):
         part = [r for r in rows if r["category"] == category]
         if part:

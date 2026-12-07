@@ -5,6 +5,8 @@ The page only shows things; every decision is made in pipeline.answer(), the sam
 eval/evaluate.py measures. So the demo behaves like the numbers we report.
 Needs a GPU with ~8 GB and the adapter folder (see pipeline.ADAPTER_PLACES).
 """
+import json
+import os
 import sys
 from pathlib import Path
 
@@ -12,8 +14,12 @@ import pandas as pd
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+import llm  # noqa: E402
 import pipeline  # noqa: E402
-from prompt_builder import load_schema  # noqa: E402
+from normalize import normalize  # noqa: E402
+from prompt_builder import QUESTIONS_PATH, load_schema, load_similar_examples  # noqa: E402
+
+MOCK_MODE = os.environ.get("NL2SQL_MOCK") == "1"
 
 st.set_page_config(page_title="اسأل قاعدة بيانات الجامعة", page_icon="🎓", layout="wide")
 
@@ -35,8 +41,48 @@ code, pre, [data-testid="stCode"], [data-testid="stDataFrame"] { direction: ltr;
 """, unsafe_allow_html=True)
 
 
+def _build_mock_lookup():
+    lookup = {
+        normalize("كم عدد الطلاب في قسم علوم الحاسب؟"): (
+            "SELECT COUNT(*) FROM students s JOIN departments d ON s.dept_id = d.dept_id "
+            "WHERE d.name_ar = 'علوم الحاسب'"
+        ),
+        normalize("مين أعلى 5 طلبة في المعدل؟"): (
+            "SELECT full_name, gpa FROM students WHERE gpa IS NOT NULL ORDER BY gpa DESC LIMIT 5"
+        ),
+        normalize("مين اللي بيدرّس تعلم الآلة؟"): (
+            "SELECT i.full_name FROM courses c JOIN instructors i ON c.instructor_id = i.instructor_id "
+            "WHERE c.title_ar = 'تعلم الآلة'"
+        ),
+        normalize("ما متوسط المعدل التراكمي للطلاب في كل قسم؟"): (
+            "SELECT d.name_ar, AVG(s.gpa) AS avg_gpa FROM departments d "
+            "JOIN students s ON d.dept_id = s.dept_id GROUP BY d.dept_id, d.name_ar"
+        ),
+    }
+    for line in QUESTIONS_PATH.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        q = json.loads(line)
+        if q["split"] == "dev" and q["category"] == "answerable":
+            lookup.setdefault(normalize(q["question"]), q["gold_sql"])
+    return lookup
+
+
 @st.cache_resource  # load the model once for the whole session, not on every question
 def load_model():
+    if MOCK_MODE:
+        lookup = _build_mock_lookup()
+
+        def mock_generate(prompt):
+            q = prompt.rsplit("Question: ", 1)[-1].removesuffix("\nSQL:").strip()
+            sql = lookup.get(normalize(q))
+            if sql is None:
+                examples = load_similar_examples(q, 1)
+                sql = examples[0][1] if examples else "SELECT COUNT(*) FROM students"
+            return sql
+
+        llm.generate = mock_generate
+        return "mock"
     return pipeline.load()
 
 
@@ -74,7 +120,9 @@ st.markdown("""
 
 with st.spinner("بنحمّل الموديل (أول مرة بس، حوالي دقيقة)..."):
     adapter = load_model()
-if adapter is None:
+if MOCK_MODE:
+    st.info("وضع التجربة المحلي (`NL2SQL_MOCK=1`): الـ SQL بيتولّد من أمثلة الـ dev بدون GPU، وكل طبقات الحماية والـ schema linker والـ SQLite شغّالة فعليًا.")
+elif adapter is None:
     st.warning("الـ adapter مش موجود: الإجابات جاية من الموديل الأساسي من غير التدريب بتاعنا.")
 
 with st.form("ask"):  # a form, so pressing Enter also sends the question
